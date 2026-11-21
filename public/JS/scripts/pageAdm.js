@@ -205,7 +205,7 @@
           if (categorias.length === 0) {
             var linhaVazia = document.createElement("tr");
             var celulaVazia = document.createElement("td");
-            celulaVazia.colSpan = 3;
+            celulaVazia.colSpan = 4;
             celulaVazia.textContent = "Nenhuma categoria cadastrada ainda.";
             linhaVazia.appendChild(celulaVazia);
             listaCategorias.appendChild(linhaVazia);
@@ -213,6 +213,7 @@
           categorias.forEach(function (categoria) {
             var linha = document.createElement("tr");
             linha.append(
+              criarCelula(categoria.id),
               criarCelula(categoria.nomeCategoria),
               criarCelula(categoria.descricao),
             );
@@ -252,14 +253,14 @@
           if (marcas.length === 0) {
             var linhaVazia = document.createElement("tr");
             var celulaVazia = document.createElement("td");
-            celulaVazia.colSpan = 2;
+            celulaVazia.colSpan = 3;
             celulaVazia.textContent = "Nenhuma marca cadastrada ainda.";
             linhaVazia.appendChild(celulaVazia);
             listaMarcas.appendChild(linhaVazia);
           }
           marcas.forEach(function (marca) {
             var linha = document.createElement("tr");
-            linha.appendChild(criarCelula(marca.nomeMarca));
+            linha.append(criarCelula(marca.id), criarCelula(marca.nomeMarca));
             var acoes = document.createElement("td");
             var editar = criarBotaoAcao(
               "btn-outline btnEditarMarca",
@@ -707,6 +708,42 @@
           var botaoExcluir = evento.target.closest(".btnExcluirMarca");
           if (botaoEditar) editarMarca(botaoEditar);
           if (botaoExcluir) excluirMarca.call(botaoExcluir);
+        });
+
+        // ──────────────────────────────────────────────
+        // MASCARAS DE CPF E TELEFONE (as mesmas do cadastro do site,
+        // cadastro.js). So formatam a digitacao e limitam os numeros;
+        // quem confere se o CPF/telefone e valido e o model no servidor
+        // ──────────────────────────────────────────────
+        function mascaraCpf(input) {
+          var v = input.value.replace(/\D/g, "").slice(0, 11);
+          v = v.replace(/(\d{3})(\d)/, "$1.$2");
+          v = v.replace(/(\d{3})(\d)/, "$1.$2");
+          v = v.replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+          input.value = v;
+        }
+
+        // fixo: (99)9999-9999 (10 digitos) / celular: (99)99999-9999 (11 digitos)
+        function mascaraTelefone(input) {
+          var v = input.value.replace(/\D/g, "").slice(0, 11);
+          if (v.length > 10) {
+            v = v.replace(/^(\d{2})(\d{5})(\d{4})$/, "($1)$2-$3");
+          } else {
+            v = v.replace(/^(\d{2})(\d)/, "($1)$2");
+            v = v.replace(/(\d{4})(\d)/, "$1-$2");
+          }
+          input.value = v;
+        }
+
+        ["#socioCpf", "#fornCpfResponsavel"].forEach(function (seletor) {
+          document.querySelector(seletor).addEventListener("input", function () {
+            mascaraCpf(this);
+          });
+        });
+        ["#socioCelular", "#socioTelefone", "#fornTelefone", "#fornCelular"].forEach(function (seletor) {
+          document.querySelector(seletor).addEventListener("input", function () {
+            mascaraTelefone(this);
+          });
         });
 
         // ──────────────────────────────────────────────
@@ -1211,7 +1248,7 @@
           linha.appendChild(criarCelula(formatarDataHora(pedido.DATA_PEDIDO)));
           linha.appendChild(criarCelula(pedido.NOME_CLIENTE));
 
-          // itens: "2x Picanha"
+          // itens: "2x Picanha" e, embaixo, a observacao do cliente (se tiver)
           var celulaItens = document.createElement("td");
           var lista = document.createElement("ul");
           lista.className = "itens-pedido";
@@ -1219,6 +1256,12 @@
             var item = document.createElement("li");
             item.textContent =
               pedido.ITENS[i].QNT_PEDIDO + "x " + pedido.ITENS[i].NOME_PRODUTO;
+            if (pedido.ITENS[i].OBSERVACAO_PEDIDO) {
+              var observacao = document.createElement("span");
+              observacao.className = "obs-item";
+              observacao.textContent = "Obs.: " + pedido.ITENS[i].OBSERVACAO_PEDIDO;
+              item.appendChild(observacao);
+            }
             lista.appendChild(item);
           }
           celulaItens.appendChild(lista);

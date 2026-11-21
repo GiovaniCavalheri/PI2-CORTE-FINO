@@ -985,6 +985,13 @@
   font-size: 12px;
 }
 
+/* observacao do cliente embaixo do item do pedido */
+.itens-pedido .obs-item {
+  display: block;
+  font-style: italic;
+  color: var(--red);
+}
+
 .select-status {
   min-width: 190px;
   padding: 6px 10px;

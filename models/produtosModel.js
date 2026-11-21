@@ -14,26 +14,18 @@ class Produtos {
   #idCategoria;
   #idMarca;
   #nomeProduto;
-  #descricaoProduto;
+  #descricao;
   #precoVenda;
   #qntEstoque;
   #dataValidade;
 
-  constructor(
-    id,
-    idCategoria,
-    idMarca,
-    nomeProduto,
-    descricaoProduto,
-    precoVenda,
-    qntEstoque,
-    dataValidade,
-  ) {
+  constructor(id, idCategoria, idMarca, nomeProduto, descricao, precoVenda, qntEstoque, dataValidade) {
+    
     this.#id = id;
     this.#idCategoria = idCategoria;
     this.#idMarca = idMarca;
     this.#nomeProduto = nomeProduto;
-    this.#descricaoProduto = descricaoProduto;
+    this.#descricao = descricao;
     this.#precoVenda = precoVenda;
     this.#qntEstoque = qntEstoque;
     this.#dataValidade = dataValidade;
@@ -67,11 +59,11 @@ class Produtos {
     this.#nomeProduto = valor;
   }
 
-  get descricaoProduto() {
-    return this.#descricaoProduto;
+  get descricao() {
+    return this.#descricao;
   }
-  set descricaoProduto(valor) {
-    this.#descricaoProduto = valor;
+  set descricao(valor) {
+    this.#descricao = valor;
   }
 
   get precoVenda() {
@@ -116,7 +108,7 @@ class Produtos {
     if (this.#qntEstoque === "" || this.#qntEstoque == null || !Number.isInteger(estoque) || estoque < 0) {
       return "O estoque tem que ser um número inteiro maior ou igual a zero.";
     }
-    if (this.#descricaoProduto != null && typeof this.#descricaoProduto != "string") {
+    if (this.#descricao != null && typeof this.#descricao != "string") {
       return "Descrição inválida.";
     }
     //validade nao informada (null, undefined ou vazia) vira a data de hoje
@@ -133,7 +125,7 @@ class Produtos {
     this.#idMarca = Number(this.#idMarca);
     this.#precoVenda = preco;
     this.#qntEstoque = estoque;
-    this.#descricaoProduto = (this.#descricaoProduto || "").trim();
+    this.#descricao = (this.#descricao || "").trim();
     return null;
   }
 
@@ -158,7 +150,7 @@ class Produtos {
       this.#idCategoria,
       this.#idMarca,
       this.#nomeProduto,
-      this.#descricaoProduto,
+      this.#descricao,
       this.#precoVenda,
       this.#qntEstoque,
       this.#dataValidade,
@@ -221,7 +213,7 @@ class Produtos {
             produto.idCategoria,
             produto.idMarca,
             produto.nomeProduto,
-            produto.descricaoProduto,
+            produto.descricao,
             produto.precoVenda,
             produto.qntEstoque,
             produto.dataValidade,
@@ -351,7 +343,7 @@ class Produtos {
       this.#idCategoria,
       this.#idMarca,
       this.#nomeProduto,
-      this.#descricaoProduto,
+      this.#descricao,
       this.#precoVenda,
       this.#qntEstoque,
       this.#dataValidade,

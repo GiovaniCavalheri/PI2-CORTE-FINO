@@ -3,6 +3,8 @@ const {
   textoPreenchido,
   textoOuNulo,
   somenteDigitos,
+  cpfValido,
+  telefoneValido,
   idValido,
   dataValida,
   hoje,
@@ -195,9 +197,10 @@ class Cliente {
     ];
   }
 
-  //regras do cliente. Obrigatorios: nome, data de nascimento, CPF (11
-  //digitos), e-mail e celular (telefone). Opcionais: RG, telefone comercial
-  //e endereco (CEP e UF, se vierem, tem que estar completos).
+  //regras do cliente. Obrigatorios: nome, data de nascimento, CPF (valido),
+  //e-mail e celular (telefone, com DDD). Opcionais: RG, telefone comercial
+  //(com DDD, fixo ou celular) e endereco (CEP e UF, se vierem, tem que estar
+  //completos).
   //Monta tambem o ENDERECO_CLIENTE. Devolve o texto do erro ou null
   validar() {
     if (
@@ -217,6 +220,17 @@ class Cliente {
     let cpf = somenteDigitos(this.#cpfCliente);
     if (cpf.length != 11) {
       return "O CPF precisa ter 11 dígitos.";
+    }
+    if (!cpfValido(cpf)) {
+      return "CPF inválido. Confira os números digitados.";
+    }
+    //telefones ficam no banco como foram digitados; a regra confere os digitos
+    if (!telefoneValido(this.#telefone, true)) {
+      return "Celular inválido. Informe o DDD e os 9 dígitos, ex: (18)99999-9999.";
+    }
+    let telComercial = textoOuNulo(this.#telComercial);
+    if (telComercial != null && !telefoneValido(telComercial, false)) {
+      return "Telefone comercial inválido. Informe o DDD e o número, ex: (18)3333-3333.";
     }
     let cep = textoOuNulo(this.#cep);
     if (cep != null) {
@@ -238,7 +252,7 @@ class Cliente {
     this.#rgCliente = textoOuNulo(this.#rgCliente);
     this.#emailCliente = this.#emailCliente.trim();
     this.#telefone = this.#telefone.trim();
-    this.#telComercial = textoOuNulo(this.#telComercial);
+    this.#telComercial = telComercial;
     this.#cep = cep;
     this.#cidade = textoOuNulo(this.#cidade);
     this.#estado = uf;

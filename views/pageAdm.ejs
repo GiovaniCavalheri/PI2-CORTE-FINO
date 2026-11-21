@@ -480,6 +480,7 @@
           <table>
             <thead>
               <tr>
+                <th>ID</th>
                 <th>Categoria</th>
                 <th>Descricao</th>
                 <th class="table-actions">Acoes</th>
@@ -488,7 +489,7 @@
             <tbody id="listaCategorias">
               <% if (categorias.length == 0) { %>
               <tr>
-                <td colspan="3">
+                <td colspan="4">
                   <div class="empty-state">
                     <p>Nenhuma categoria cadastrada ainda.</p>
                   </div>
@@ -498,6 +499,7 @@
 
               <% for (let i = 0; i < categorias.length; i++) { %>
               <tr>
+                <td><%= categorias[i].id %></td>
                 <td><%= categorias[i].nomeCategoria %></td>
                 <td><%= categorias[i].descricao %></td>
                 <td>
@@ -561,6 +563,7 @@
           <table>
             <thead>
               <tr>
+                <th>ID</th>
                 <th>Marca</th>
                 <th class="table-actions">Acoes</th>
               </tr>
@@ -568,7 +571,7 @@
             <tbody id="listaMarcas">
               <% if (marcas.length == 0) { %>
               <tr>
-                <td colspan="2">
+                <td colspan="3">
                   <div class="empty-state">
                     <p>Nenhuma marca cadastrada ainda.</p>
                   </div>
@@ -578,6 +581,7 @@
 
               <% for (let i = 0; i < marcas.length; i++) { %>
               <tr>
+                <td><%= marcas[i].id %></td>
                 <td><%= marcas[i].nomeMarca %></td>
                 <td>
                   <button

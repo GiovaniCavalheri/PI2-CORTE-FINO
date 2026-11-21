@@ -1,6 +1,8 @@
 const Database = require("../database/database");
 const Promocao = require("./promocaoModel");
-const { idValido } = require("./validacao");
+const ItemPedido = require("./itemPedidoModel");
+const ItemPedidoLote = require("./itemPedidoLoteModel");
+const { idValido, textoOuNulo } = require("./validacao");
 
 //status inicial: o pagamento e feito na entrega
 const STATUS_INICIAL = "Aguardando Separação";
@@ -31,6 +33,7 @@ const STATUS_PEDIDO = [
 
 //regras dos itens do carrinho: cada item com produto e quantidade inteira
 //maior que zero; o mesmo produto repetido vira um item so (soma).
+//observacao e opcional (texto de ate 255 caracteres; vazia = null).
 //Devolve { itens, totalItens } ou { erro }
 function validarItens(itens) {
   if (!Array.isArray(itens) || itens.length == 0) {
@@ -49,12 +52,22 @@ function validarItens(itens) {
     if (!Number.isInteger(quantidade) || quantidade <= 0) {
       return { erro: "Item inválido no carrinho." };
     }
+    if (item.observacao != null && typeof item.observacao != "string") {
+      return { erro: "Observação inválida no carrinho." };
+    }
+    let observacao = textoOuNulo(item.observacao);
+    if (observacao != null && observacao.length > 255) {
+      return { erro: "A observação do item pode ter no máximo 255 caracteres." };
+    }
 
     let itemExistente = lista.find((existente) => existente.idProduto == idProduto);
     if (itemExistente != null) {
       itemExistente.quantidade += quantidade;
+      if (itemExistente.observacao == null) {
+        itemExistente.observacao = observacao;
+      }
     } else {
-      lista.push({ idProduto: idProduto, quantidade: quantidade });
+      lista.push({ idProduto: idProduto, quantidade: quantidade, observacao: observacao });
     }
     totalItens += quantidade;
   }
@@ -151,7 +164,7 @@ class Pedidos {
   }
 
   //finaliza o pedido do carrinho: confere o cliente e os itens e grava.
-  //itens: [{ idProduto, quantidade }] como vieram do carrinho.
+  //itens: [{ idProduto, quantidade, observacao? }] como vieram do carrinho.
   //Devolve { ok, idPedido, valor, totalItens } ou { ok: false, erro }
   //(precisaLogin: true quando falta o cliente; idProduto quando falta estoque)
   async finalizar(idCliente, itens) {
@@ -256,18 +269,32 @@ class Pedidos {
           "insert into PEDIDOS (ID_CLIENTE, VALOR_PEDIDO, TIPO_PEDIDO, STATUS_PEDIDO) values (?,?,?,?)",
           [idCliente, valor, tipo, STATUS_INICIAL],
         );
+        //itens e lotes gravados pelos models, na mesma transacao (executar):
+        //se algum falhar, o erro desfaz o pedido inteiro
         for (let item of itens) {
-          await executar(
-            "insert into ITENS_PEDIDOS (ID_PRODUTO, ID_PEDIDO, QNT_PEDIDO) values (?,?,?)",
-            [item.idProduto, pedido.insertId, item.quantidade],
+          let itemPedido = new ItemPedido(
+            pedido.insertId,
+            item.idProduto,
+            item.quantidade,
+            item.observacao,
           );
+          let gravouItem = await itemPedido.cadastrar(executar);
+          if (!gravouItem.ok) {
+            throw new Error(gravouItem.erro || "Falha ao gravar o item do pedido.");
+          }
         }
         //depois dos itens (a tabela de lotes aponta para ITENS_PEDIDOS)
         for (let baixa of baixasLote) {
-          await executar(
-            "insert into ITENS_PEDIDO_LOTE (ID_PEDIDO, ID_PRODUTO, ID_LOTE, QNT) values (?,?,?,?)",
-            [pedido.insertId, baixa.idProduto, baixa.idLote, baixa.quantidade],
+          let itemLote = new ItemPedidoLote(
+            pedido.insertId,
+            baixa.idProduto,
+            baixa.idLote,
+            baixa.quantidade,
           );
+          let gravouLote = await itemLote.cadastrar(executar);
+          if (!gravouLote.ok) {
+            throw new Error(gravouLote.erro || "Falha ao gravar o lote do item.");
+          }
         }
 
         return { ok: true, idPedido: pedido.insertId, valor, tipo };
@@ -280,7 +307,8 @@ class Pedidos {
     }
   }
 
-  //pedidos com o nome do cliente e os itens (nome do produto e quantidade)
+  //pedidos com o nome do cliente e os itens (nome do produto, quantidade e
+  //observacao do cliente)
   async listarDetalhado() {
     let banco = new Database();
     let pedidos = await banco.ExecutaComando(
@@ -290,7 +318,7 @@ class Pedidos {
         "order by p.ID_PEDIDO desc",
     );
     let itens = await banco.ExecutaComando(
-      "select i.ID_PEDIDO, i.ID_PRODUTO, pr.NOME_PRODUTO, i.QNT_PEDIDO " +
+      "select i.ID_PEDIDO, i.ID_PRODUTO, pr.NOME_PRODUTO, i.QNT_PEDIDO, i.OBSERVACAO_PEDIDO " +
         "from ITENS_PEDIDOS i inner join PRODUTOS pr on pr.ID_PRODUTO = i.ID_PRODUTO",
     );
 
@@ -328,27 +356,21 @@ class Pedidos {
       }
 
       if (novoStatus == "Cancelado") {
-        let itens = await executar(
-          "select ID_PRODUTO, QNT_PEDIDO from ITENS_PEDIDOS where ID_PEDIDO = ?",
-          [id],
-        );
+        let itens = await new ItemPedido().listarPorPedido(id, executar);
         for (let i = 0; i < itens.length; i++) {
           await executar(
             "update PRODUTOS set QNT_ESTOQUE = QNT_ESTOQUE + ? where ID_PRODUTO = ?",
-            [itens[i]["QNT_PEDIDO"], itens[i]["ID_PRODUTO"]],
+            [itens[i].qntPedido, itens[i].idProduto],
           );
         }
 
         //devolve a cada lote exatamente o que saiu dele. Pedidos antigos
         //(de antes desse controle) nao tem linhas aqui: voltam so ao produto
-        let lotes = await executar(
-          "select ID_LOTE, QNT from ITENS_PEDIDO_LOTE where ID_PEDIDO = ?",
-          [id],
-        );
+        let lotes = await new ItemPedidoLote().listarPorPedido(id, executar);
         for (let i = 0; i < lotes.length; i++) {
           await executar(
             "update LOTE set QNT_LOTE = QNT_LOTE + ? where ID_LOTE = ?",
-            [lotes[i]["QNT"], lotes[i]["ID_LOTE"]],
+            [lotes[i].qnt, lotes[i].idLote],
           );
         }
       }

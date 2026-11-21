@@ -193,6 +193,23 @@
         color: var(--cor-texto-medio);
       }
 
+      /* observacao do item (opcional, vai para ITENS_PEDIDOS.OBSERVACAO_PEDIDO) */
+      .item-obs {
+        width: 100%;
+        margin-top: 0.5rem;
+        padding: 0.4rem 0.6rem;
+        border: 1px solid var(--cor-bege-borda);
+        border-radius: 8px;
+        font-family: var(--font-principal);
+        font-size: 0.8rem;
+        color: var(--cor-texto-escuro);
+      }
+
+      .item-obs:focus {
+        outline: none;
+        border-color: var(--cor-vermelho);
+      }
+
       /* controle de quantidade */
       .item-controles {
         display: flex;
@@ -571,6 +588,18 @@
         renderizarCarrinho();
       }
 
+      // guarda a observacao digitada junto com o item (sem redesenhar a lista,
+      // para nao perder o foco do campo enquanto a pessoa digita)
+      function salvarObservacao(id, texto) {
+        const itens = lerCarrinho();
+        const index = itens.findIndex((item) => item.id === id);
+
+        if (index === -1) return;
+
+        itens[index].observacao = texto;
+        salvarCarrinho(itens);
+      }
+
       function removerItem(id) {
         const itens = lerCarrinho().filter((item) => item.id !== id);
         salvarCarrinho(itens);
@@ -627,6 +656,8 @@
                 <div class="item-categoria">${item.categoria}</div>
                 <div class="item-nome">${item.nome}</div>
                 <div class="item-preco">${formatarMoeda(item.preco)} / kg</div>
+                <input type="text" class="item-obs" data-id="${item.id}" maxlength="255"
+                  placeholder="Observação (opcional): ex. cortar em bifes" />
               </div>
               <div class="item-controles">
                 <button class="btn-qtd" data-id="${item.id}" data-delta="-1">−</button>
@@ -636,7 +667,17 @@
               </div>
             `;
 
+            // o texto entra pelo value (e nao no HTML acima) para aspas e
+            // simbolos digitados pelo cliente aparecerem certinho
+            cardEl.querySelector(".item-obs").value = item.observacao || "";
+
             listaEl.appendChild(cardEl);
+          });
+
+          listaEl.querySelectorAll(".item-obs").forEach((campo) => {
+            campo.addEventListener("input", () => {
+              salvarObservacao(campo.dataset.id, campo.value);
+            });
           });
 
           listaEl.querySelectorAll(".btn-qtd").forEach((btn) => {
@@ -704,6 +745,7 @@
               itens: itens.map((item) => ({
                 idProduto: item.idProduto,
                 quantidade: item.quantidade,
+                observacao: item.observacao || "",
               })),
               idCliente: idCliente,
             }),

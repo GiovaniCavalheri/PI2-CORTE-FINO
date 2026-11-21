@@ -1,5 +1,5 @@
 //funcoes de apoio para as regras de validacao dos models
-//(compra, descarte, lote, promocao e relatorios)
+//(compra, descarte, lote, promocao, relatorios, cliente e fornecedor)
 
 //inteiro maior que zero (aceita texto vindo da URL ou do formulario)
 function idValido(valor) {
@@ -81,10 +81,53 @@ function somenteDigitos(valor) {
   return String(valor).replace(/\D/g, "");
 }
 
+//CPF valido: 11 digitos, nao pode ser todo igual (111.111.111-11) e os dois
+//ultimos digitos (verificadores) tem que bater com a conta oficial.
+//Aceita com ou sem pontuacao
+function cpfValido(valor) {
+  let cpf = somenteDigitos(valor == null ? "" : valor);
+  if (cpf.length != 11 || /^(\d)\1{10}$/.test(cpf)) {
+    return false;
+  }
+  //1o verificador: 9 primeiros digitos com pesos 10..2
+  //2o verificador: 10 primeiros digitos com pesos 11..2
+  for (let tamanho = 9; tamanho <= 10; tamanho++) {
+    let soma = 0;
+    for (let i = 0; i < tamanho; i++) {
+      soma += Number(cpf[i]) * (tamanho + 1 - i);
+    }
+    let digito = ((soma * 10) % 11) % 10;
+    if (digito != Number(cpf[tamanho])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+//telefone com DDD, aceita com ou sem mascara:
+//fixo: 10 digitos, (99)3333-3333 (depois do DDD comeca com 2 a 5)
+//celular: 11 digitos, (99)99999-9999 (depois do DDD comeca com 9)
+//somenteCelular = true aceita so celular
+function telefoneValido(valor, somenteCelular) {
+  let tel = somenteDigitos(valor == null ? "" : valor);
+  //DDD: dois digitos de 1 a 9 (11 a 99, sem zero)
+  if (!/^[1-9]{2}/.test(tel)) {
+    return false;
+  }
+  let celular = tel.length == 11 && tel[2] == "9";
+  let fixo = tel.length == 10 && tel[2] >= "2" && tel[2] <= "5";
+  if (somenteCelular) {
+    return celular;
+  }
+  return celular || fixo;
+}
+
 module.exports = {
   textoPreenchido,
   textoOuNulo,
   somenteDigitos,
+  cpfValido,
+  telefoneValido,
   idValido,
   idOpcional,
   dataValida,

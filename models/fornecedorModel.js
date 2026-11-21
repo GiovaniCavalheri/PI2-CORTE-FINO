@@ -3,6 +3,8 @@ const {
   textoPreenchido,
   textoOuNulo,
   somenteDigitos,
+  cpfValido,
+  telefoneValido,
   idValido,
 } = require("./validacao");
 
@@ -176,9 +178,10 @@ class Fornecedor {
   }
 
   //regras do fornecedor. Obrigatorios: CNPJ (14 digitos), razao social,
-  //e-mail, celular e forma de pagamento. Opcionais: nome fantasia,
-  //responsavel, CPF do responsavel, telefone e endereco (CPF, CEP e UF,
-  //se vierem, tem que estar completos). Devolve o texto do erro ou null
+  //e-mail, celular (com DDD) e forma de pagamento. Opcionais: nome fantasia,
+  //responsavel, CPF do responsavel (valido), telefone (com DDD) e endereco
+  //(CPF, CEP e UF, se vierem, tem que estar completos).
+  //Devolve o texto do erro ou null
   validar() {
     if (
       !textoPreenchido(this.#cnpjFornecedor) ||
@@ -203,6 +206,17 @@ class Fornecedor {
       if (cpf.length != 11) {
         return "O CPF do responsável precisa ter 11 dígitos.";
       }
+      if (!cpfValido(cpf)) {
+        return "CPF do responsável inválido. Confira os números digitados.";
+      }
+    }
+    //telefones ficam no banco como foram digitados; a regra confere os digitos
+    if (!telefoneValido(this.#celular, true)) {
+      return "Celular inválido. Informe o DDD e os 9 dígitos, ex: (18)99999-9999.";
+    }
+    let telefone = textoOuNulo(this.#telefone);
+    if (telefone != null && !telefoneValido(telefone, false)) {
+      return "Telefone comercial inválido. Informe o DDD e o número, ex: (18)3333-3333.";
     }
     let cep = textoOuNulo(this.#cep);
     if (cep != null) {
@@ -225,7 +239,7 @@ class Fornecedor {
     this.#nomeResponsavel = textoOuNulo(this.#nomeResponsavel);
     this.#cpfResponsavel = cpf;
     this.#emailFornecedor = this.#emailFornecedor.trim();
-    this.#telefone = textoOuNulo(this.#telefone);
+    this.#telefone = telefone;
     this.#celular = this.#celular.trim();
     this.#cep = cep;
     this.#cidade = textoOuNulo(this.#cidade);
