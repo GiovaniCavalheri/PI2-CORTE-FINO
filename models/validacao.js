@@ -81,6 +81,12 @@ function somenteDigitos(valor) {
   return String(valor).replace(/\D/g, "");
 }
 
+//telefones ficam no banco como foram digitados ("(18)99999-9999"): para
+//comparar so os digitos no SQL, tira da coluna os simbolos da mascara
+function sqlTelefoneDigitos(coluna) {
+  return "replace(replace(replace(replace(" + coluna + ", '(', ''), ')', ''), '-', ''), ' ', '')";
+}
+
 //CPF valido: 11 digitos, nao pode ser todo igual (111.111.111-11) e os dois
 //ultimos digitos (verificadores) tem que bater com a conta oficial.
 //Aceita com ou sem pontuacao
@@ -126,6 +132,7 @@ module.exports = {
   textoPreenchido,
   textoOuNulo,
   somenteDigitos,
+  sqlTelefoneDigitos,
   cpfValido,
   telefoneValido,
   idValido,

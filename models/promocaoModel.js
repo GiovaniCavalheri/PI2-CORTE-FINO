@@ -1,4 +1,6 @@
 const Database = require("../database/database");
+const It_Promo = require("./promocaoLoteModel");
+const Lote = require("./loteModel");
 const { idValido, dataValida, hoje } = require("./validacao");
 
 //preco de um produto numa promocao: o preco fixo, ou o preco de venda com
@@ -6,17 +8,43 @@ const { idValido, dataValida, hoje } = require("./validacao");
 const SQL_PRECO_NA_PROMOCAO =
   "coalesce(pr.PRECO_PROMOCIONAL, round(p.PRECO_VENDA * (1 - pr.DESCONTO_PORC / 100), 2))";
 
-class Promocao {
-  //preco que o produto custa hoje: o menor preco entre as promocoes em vigor
-  //(ativas e com hoje dentro do periodo) ou o preco de venda, se nao houver.
-  //Para usar dentro de um select que tenha PRODUTOS com o apelido "p".
-  static SQL_PRECO_ATUAL =
+//preco de venda de um lote hoje: o menor preco entre as promocoes em vigor
+//(ativas e com hoje dentro do periodo) ligadas ao lote (PROMOCAO_LOTE),
+//ou o preco de venda do produto. "lote" e o apelido da tabela LOTE no select
+//de fora; PRODUTOS tem que estar com o apelido "p".
+function sqlPrecoDoLote(lote) {
+  return (
     "coalesce((select min(" +
     SQL_PRECO_NA_PROMOCAO +
-    ") from PROMOCAO_PRODUTO pp " +
-    "inner join PROMOCAO pr on pr.ID_PROMOCAO = pp.ID_PROMOCAO " +
-    "where pp.ID_PRODUTO = p.ID_PRODUTO and pr.ATIVA = 1 " +
-    "and curdate() between pr.DATA_INICIO and pr.DATA_FIM), p.PRECO_VENDA)";
+    ") from PROMOCAO_LOTE pl " +
+    "inner join PROMOCAO pr on pr.ID_PROMOCAO = pl.ID_PROMOCAO " +
+    "where pl.ID_LOTE = " +
+    lote +
+    ".ID_LOTE and pr.ATIVA = 1 " +
+    "and curdate() between pr.DATA_INICIO and pr.DATA_FIM), p.PRECO_VENDA)"
+  );
+}
+
+//lote que sai primeiro na venda: com saldo, dentro da validade, o que vence
+//antes (mesma ordem da baixa em Pedidos). Apelido "p" = PRODUTOS
+const SQL_PROXIMO_LOTE =
+  "(select lv.ID_LOTE from LOTE lv where lv.ID_PRODUTO = p.ID_PRODUTO " +
+  "and lv.QNT_LOTE > 0 and lv.DATA_VALIDADE >= curdate() " +
+  "order by lv.DATA_VALIDADE, lv.ID_LOTE limit 1)";
+
+class Promocao {
+  //preco do lote, para usar num select com LOTE "l" e PRODUTOS "p"
+  static SQL_PRECO_LOTE = sqlPrecoDoLote("l");
+
+  //preco que o produto custa hoje no site: o preco do lote que sai primeiro
+  //na venda (com a promocao desse lote, se houver) ou o preco de venda.
+  //Para usar dentro de um select que tenha PRODUTOS com o apelido "p".
+  static SQL_PRECO_ATUAL =
+    "coalesce((select " +
+    sqlPrecoDoLote("lp") +
+    " from LOTE lp where lp.ID_LOTE = " +
+    SQL_PROXIMO_LOTE +
+    "), p.PRECO_VENDA)";
 
   #id;
   #descontoPorc;
@@ -129,18 +157,17 @@ class Promocao {
 
   //regras da promocao (as que nao dependem do banco). A promocao tem OU
   //desconto percentual OU preco fixo (o outro fica null).
-  //Devolve { ids } (produtos sem repetir) ou { erro }
-  validar(idsProdutos) {
-    if (!Array.isArray(idsProdutos) || idsProdutos.length == 0) {
-      return { erro: "Selecione pelo menos um produto." };
+  //Devolve { ids } (lotes sem repetir) ou { erro }
+  validar(idsLotes) {
+    if (!Array.isArray(idsLotes) || idsLotes.length == 0) {
+      return { erro: "Selecione pelo menos um lote." };
     }
-    for (let i = 0; i < idsProdutos.length; i++) {
-      if (!idValido(idsProdutos[i])) {
-        return { erro: "Produto inválido na seleção." };
+    for (let i = 0; i < idsLotes.length; i++) {
+      if (!idValido(idsLotes[i])) {
+        return { erro: "Lote inválido na seleção." };
       }
     }
-    //tira os repetidos (o mesmo produto pode aparecer em varios lotes)
-    let ids = [...new Set(idsProdutos.map(Number))];
+    let ids = [...new Set(idsLotes.map(Number))];
 
     if (!dataValida(this.#dataInicio) || !dataValida(this.#dataFim)) {
       return { erro: "Informe as datas de início e de fim." };
@@ -169,27 +196,23 @@ class Promocao {
       if (this.#precoPromocional === "" || !Number.isFinite(preco) || preco <= 0) {
         return { erro: "Informe um preço promocional maior que zero." };
       }
-      //um preco fixo so faz sentido para um produto
-      if (ids.length != 1) {
-        return {
-          erro: "Preço promocional fixo só pode ser usado com um produto. Para vários, use percentual.",
-        };
-      }
+      //(o preco fixo so vale para lotes de um mesmo produto: conferido no banco)
       this.#precoPromocional = Math.round(preco * 100) / 100;
     }
     return { ids: ids };
   }
 
-  //cria a promocao e liga os produtos numa transacao. Confere se os produtos
-  //existem, se o preco fixo fica abaixo do preco de venda e se algum produto
-  //ja esta em outra promocao ativa no mesmo periodo.
+  //cria a promocao e liga os lotes (PROMOCAO_LOTE) numa transacao. Confere se
+  //os lotes existem e estao na validade, se o preco fixo e de um produto so e
+  //fica abaixo do preco de venda, e se algum lote ja esta em outra promocao
+  //ativa no mesmo periodo.
   //Devolve { ok, idPromocao } ou { ok: false, erro }
-  async cadastrarCompleta(idsProdutos) {
-    let validacao = this.validar(idsProdutos);
+  async cadastrarCompleta(idsLotes) {
+    let validacao = this.validar(idsLotes);
     if (validacao.erro) {
       return { ok: false, erro: validacao.erro };
     }
-    idsProdutos = validacao.ids;
+    idsLotes = validacao.ids;
 
     let descontoPorc = this.#descontoPorc;
     let precoPromocional = this.#precoPromocional;
@@ -198,45 +221,66 @@ class Promocao {
 
     let banco = new Database();
     return await banco.ExecutaTransacao(async function (executar) {
-      let produtos = await executar(
-        "select ID_PRODUTO, NOME_PRODUTO, PRECO_VENDA from PRODUTOS where ID_PRODUTO in (?) for update",
-        [idsProdutos],
+      let lotes = await executar(
+        "select l.ID_LOTE, l.CODIGO_LOTE, l.DATA_VALIDADE, p.ID_PRODUTO, p.NOME_PRODUTO, p.PRECO_VENDA, " +
+          "(l.DATA_VALIDADE < curdate()) as VENCIDO " +
+          "from LOTE l inner join PRODUTOS p on p.ID_PRODUTO = l.ID_PRODUTO " +
+          "where l.ID_LOTE in (?) for update",
+        [idsLotes],
       );
-      if (produtos.length != idsProdutos.length) {
-        return { ok: false, erro: "Um dos produtos não foi encontrado." };
+      if (lotes.length != idsLotes.length) {
+        return { ok: false, erro: "Um dos lotes não foi encontrado." };
+      }
+      let vencido = lotes.find((lote) => lote.VENCIDO == 1);
+      if (vencido) {
+        return {
+          ok: false,
+          erro:
+            "O lote " + vencido.CODIGO_LOTE + " de " + vencido.NOME_PRODUTO +
+            " já venceu: ele vai para o descarte, não para promoção.",
+        };
       }
 
       if (precoPromocional != null) {
-        for (let i = 0; i < produtos.length; i++) {
-          if (precoPromocional >= Number(produtos[i]["PRECO_VENDA"])) {
-            return {
-              ok: false,
-              erro:
-                "O preço promocional tem que ser menor que o preço de venda de " +
-                produtos[i]["NOME_PRODUTO"] +
-                " (R$ " +
-                produtos[i]["PRECO_VENDA"] +
-                ").",
-            };
-          }
+        //um preco fixo so faz sentido para um produto
+        let produtos = new Set(lotes.map((lote) => lote.ID_PRODUTO));
+        if (produtos.size != 1) {
+          return {
+            ok: false,
+            erro: "Preço promocional fixo só pode ser usado com lotes de um mesmo produto. Para vários produtos, use percentual.",
+          };
+        }
+        if (precoPromocional >= Number(lotes[0]["PRECO_VENDA"])) {
+          return {
+            ok: false,
+            erro:
+              "O preço promocional tem que ser menor que o preço de venda de " +
+              lotes[0]["NOME_PRODUTO"] +
+              " (R$ " +
+              lotes[0]["PRECO_VENDA"] +
+              ").",
+          };
         }
       }
 
       //periodos se cruzam quando um comeca antes do outro terminar
       let conflitos = await executar(
-        "select distinct p.NOME_PRODUTO from PROMOCAO_PRODUTO pp " +
-          "inner join PROMOCAO pr on pr.ID_PROMOCAO = pp.ID_PROMOCAO " +
-          "inner join PRODUTOS p on p.ID_PRODUTO = pp.ID_PRODUTO " +
-          "where pp.ID_PRODUTO in (?) and pr.ATIVA = 1 " +
+        "select distinct p.NOME_PRODUTO, l.CODIGO_LOTE from PROMOCAO_LOTE pl " +
+          "inner join PROMOCAO pr on pr.ID_PROMOCAO = pl.ID_PROMOCAO " +
+          "inner join LOTE l on l.ID_LOTE = pl.ID_LOTE " +
+          "inner join PRODUTOS p on p.ID_PRODUTO = l.ID_PRODUTO " +
+          "where pl.ID_LOTE in (?) and pr.ATIVA = 1 " +
           "and pr.DATA_INICIO <= ? and pr.DATA_FIM >= ?",
-        [idsProdutos, dataFim, dataInicio],
+        [idsLotes, dataFim, dataInicio],
       );
       if (conflitos.length > 0) {
         return {
           ok: false,
           erro:
             "Já existe promoção ativa nesse período para: " +
-            conflitos.map((linha) => linha["NOME_PRODUTO"]).join(", ") +
+            conflitos
+              .map((linha) => linha["NOME_PRODUTO"] + " (lote " + linha["CODIGO_LOTE"] + ")")
+              .join(", ") +
             ".",
         };
       }
@@ -245,31 +289,35 @@ class Promocao {
         "insert into PROMOCAO (DESCONTO_PORC, DATA_INICIO, DATA_FIM, PRECO_PROMOCIONAL, ATIVA) values (?,?,?,?,1)",
         [descontoPorc, dataInicio, dataFim, precoPromocional],
       );
-      for (let i = 0; i < idsProdutos.length; i++) {
-        await executar(
-          "insert into PROMOCAO_PRODUTO (ID_PROMOCAO, ID_PRODUTO) values (?,?)",
-          [promocao.insertId, idsProdutos[i]],
-        );
+      //lotes gravados pelo model, na mesma transacao: se um falhar, desfaz tudo
+      for (let i = 0; i < idsLotes.length; i++) {
+        let promocaoLote = new It_Promo(promocao.insertId, idsLotes[i]);
+        let gravou = await promocaoLote.cadastrar(executar);
+        if (!gravou.ok) {
+          throw new Error(gravou.erro || "Falha ao ligar o lote à promoção.");
+        }
       }
       return { ok: true, idPromocao: promocao.insertId };
     });
   }
 
   //promocoes ativas que ainda nao terminaram (em vigor ou agendadas),
-  //cada uma com seus produtos e o preco de cada produto na promocao
+  //cada uma com seus lotes e o preco de cada lote na promocao
   async listarAtivas() {
     let banco = new Database();
     let linhas = await banco.ExecutaComando(
       "select pr.ID_PROMOCAO, pr.DESCONTO_PORC, pr.PRECO_PROMOCIONAL, pr.DATA_INICIO, pr.DATA_FIM, " +
         "(pr.DATA_INICIO <= curdate()) as EM_VIGOR, " +
+        "l.ID_LOTE, l.CODIGO_LOTE, l.DATA_VALIDADE, l.QNT_LOTE, " +
         "p.ID_PRODUTO, p.NOME_PRODUTO, p.PRECO_VENDA, " +
         SQL_PRECO_NA_PROMOCAO +
         " as PRECO_FINAL " +
         "from PROMOCAO pr " +
-        "inner join PROMOCAO_PRODUTO pp on pp.ID_PROMOCAO = pr.ID_PROMOCAO " +
-        "inner join PRODUTOS p on p.ID_PRODUTO = pp.ID_PRODUTO " +
+        "inner join PROMOCAO_LOTE pl on pl.ID_PROMOCAO = pr.ID_PROMOCAO " +
+        "inner join LOTE l on l.ID_LOTE = pl.ID_LOTE " +
+        "inner join PRODUTOS p on p.ID_PRODUTO = l.ID_PRODUTO " +
         "where pr.ATIVA = 1 and pr.DATA_FIM >= curdate() " +
-        "order by pr.DATA_INICIO, pr.ID_PROMOCAO, p.NOME_PRODUTO",
+        "order by pr.DATA_INICIO, pr.ID_PROMOCAO, p.NOME_PRODUTO, l.DATA_VALIDADE",
     );
 
     //agrupa as linhas por promocao
@@ -285,11 +333,15 @@ class Promocao {
           DATA_INICIO: linha.DATA_INICIO,
           DATA_FIM: linha.DATA_FIM,
           EM_VIGOR: linha.EM_VIGOR == 1,
-          PRODUTOS: [],
+          LOTES: [],
         };
         promocoes.push(atual);
       }
-      atual.PRODUTOS.push({
+      atual.LOTES.push({
+        ID_LOTE: linha.ID_LOTE,
+        CODIGO_LOTE: linha.CODIGO_LOTE,
+        DATA_VALIDADE: linha.DATA_VALIDADE,
+        QNT_LOTE: linha.QNT_LOTE,
         ID_PRODUTO: linha.ID_PRODUTO,
         NOME_PRODUTO: linha.NOME_PRODUTO,
         PRECO_VENDA: linha.PRECO_VENDA,
@@ -299,20 +351,24 @@ class Promocao {
     return promocoes;
   }
 
-  //produtos com promocao em vigor hoje (pagina /offers do site).
-  //Se o produto estiver em mais de uma, fica a de menor preco.
+  //produtos em oferta hoje (pagina /offers do site): o lote que sai primeiro
+  //na venda esta numa promocao em vigor. Se o lote estiver em mais de uma,
+  //fica a de menor preco. QNT_DISPONIVEL = saldo dos lotes na validade
   async listarOfertas() {
     let banco = new Database();
     let linhas = await banco.ExecutaComando(
-      "select p.ID_PRODUTO, p.NOME_PRODUTO, p.DESCRICAO, p.PRECO_VENDA, p.QNT_ESTOQUE, " +
+      "select p.ID_PRODUTO, p.NOME_PRODUTO, p.DESCRICAO, p.PRECO_VENDA, " +
+        Lote.SQL_QNT_DISPONIVEL +
+        " as QNT_DISPONIVEL, " +
         "c.NOME_CATEGORIA, m.NOME_MARCA, pr.DESCONTO_PORC, pr.DATA_FIM, " +
         SQL_PRECO_NA_PROMOCAO +
         " as PRECO_PROMOCIONAL " +
-        "from PROMOCAO pr " +
-        "inner join PROMOCAO_PRODUTO pp on pp.ID_PROMOCAO = pr.ID_PROMOCAO " +
-        "inner join PRODUTOS p on p.ID_PRODUTO = pp.ID_PRODUTO " +
+        "from PRODUTOS p " +
         "inner join CATEGORIAS_PRODUTO c on c.ID_CATEGORIA = p.ID_CATEGORIA " +
         "inner join MARCA m on m.ID_MARCA = p.ID_MARCA " +
+        "inner join PROMOCAO_LOTE pl on pl.ID_LOTE = " +
+        SQL_PROXIMO_LOTE +
+        " inner join PROMOCAO pr on pr.ID_PROMOCAO = pl.ID_PROMOCAO " +
         "where pr.ATIVA = 1 and curdate() between pr.DATA_INICIO and pr.DATA_FIM " +
         "order by PRECO_PROMOCIONAL, p.NOME_PRODUTO",
     );

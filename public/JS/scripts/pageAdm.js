@@ -350,11 +350,12 @@
             : 0;
         }
 
-        // cadastrando: mostra o lote e o estoque fica somente leitura.
+        // o estoque e sempre somente leitura: e a soma dos lotes.
+        // cadastrando: mostra o lote de entrada.
         // alterando: esconde o lote (novos lotes entram pela tela de Compras)
         function modoFormularioProduto(cadastrando) {
           document.querySelector("#loteEntrada").hidden = !cadastrando;
-          document.querySelector("#estoqueProduto").readOnly = cadastrando;
+          document.querySelector("#estoqueProduto").readOnly = true;
           atualizarEstoqueDoLote();
         }
 
@@ -865,6 +866,10 @@
             if (id) {
               dados.id = id;
               var alterouCliente = await enviarJson("/usuario/alterar", dados);
+              if (!alterouCliente.ok) {
+                //ex.: CPF de outro cliente; nao mexe nas datas do socio
+                throw new Error(alterouCliente.erro || "Confira CPF, CEP, UF e as datas informadas.");
+              }
               var alterouSocio = await enviarJson("/socio/alterar", {
                 id: id,
                 dataAdesao: dados.dataAdesao,
@@ -1248,7 +1253,7 @@
           linha.appendChild(criarCelula(formatarDataHora(pedido.DATA_PEDIDO)));
           linha.appendChild(criarCelula(pedido.NOME_CLIENTE));
 
-          // itens: "2x Picanha" e, embaixo, a observacao do cliente (se tiver)
+          // itens: "2x Picanha (lote L1116-PIC)" e, embaixo, a observacao do cliente (se tiver)
           var celulaItens = document.createElement("td");
           var lista = document.createElement("ul");
           lista.className = "itens-pedido";
@@ -1256,6 +1261,9 @@
             var item = document.createElement("li");
             item.textContent =
               pedido.ITENS[i].QNT_PEDIDO + "x " + pedido.ITENS[i].NOME_PRODUTO;
+            if (pedido.ITENS[i].LOTES) {
+              item.textContent += " (lote " + pedido.ITENS[i].LOTES + ")";
+            }
             if (pedido.ITENS[i].OBSERVACAO_PEDIDO) {
               var observacao = document.createElement("span");
               observacao.className = "obs-item";
@@ -1640,9 +1648,9 @@
               var marcar = document.createElement("input");
               marcar.type = "checkbox";
               marcar.className = "marcar-promocao";
-              marcar.value = lote.ID_PRODUTO;
-              marcar.dataset.nome = lote.NOME_PRODUTO;
-              //produto que ja esta em promocao nao pode entrar em outra no mesmo periodo
+              marcar.value = lote.ID_LOTE;
+              marcar.dataset.nome = lote.NOME_PRODUTO + " (lote " + lote.CODIGO_LOTE + ")";
+              //lote que ja esta em promocao nao pode entrar em outra no mesmo periodo
               marcar.disabled = lote.EM_PROMOCAO == 1;
               celulaMarcar.appendChild(marcar);
 
@@ -1670,8 +1678,8 @@
           }
         }
 
-        // produtos marcados (sem repetir: o mesmo produto pode ter varios lotes)
-        function produtosMarcados() {
+        // lotes marcados: a promocao vale para as unidades desses lotes
+        function lotesMarcados() {
           var marcados = {};
           listaProximosVencimento.querySelectorAll(".marcar-promocao:checked").forEach(function (caixa) {
             marcados[caixa.value] = caixa.dataset.nome;
@@ -1680,7 +1688,7 @@
         }
 
         function atualizarSelecaoPromocao() {
-          var nomes = Object.values(produtosMarcados());
+          var nomes = Object.values(lotesMarcados());
           document.querySelector("#produtosSelecionadosPromocao").textContent =
             nomes.length ? nomes.join(", ") : "nenhum";
         }
@@ -1706,13 +1714,13 @@
         }
 
         async function salvarPromocao() {
-          var ids = Object.keys(produtosMarcados());
+          var ids = Object.keys(lotesMarcados());
           var valor = document.querySelector("#promocaoValor").value;
           var dataInicio = document.querySelector("#promocaoInicio").value;
           var dataFim = document.querySelector("#promocaoFim").value;
 
           if (ids.length == 0) {
-            alert("Marque pelo menos um produto na lista de próximos do vencimento.");
+            alert("Marque pelo menos um lote na lista de próximos do vencimento.");
             return;
           }
           if (valor == "" || dataInicio == "" || dataFim == "") {
@@ -1722,7 +1730,7 @@
 
           try {
             var resposta = await enviarJson("/promocao/cadastrar", {
-              idsProdutos: ids,
+              idsLotes: ids,
               tipo: promocaoTipo.value,
               valor: valor,
               dataInicio: dataInicio,
@@ -1758,10 +1766,10 @@
               var celulaProdutos = document.createElement("td");
               var lista = document.createElement("ul");
               lista.className = "itens-pedido";
-              promocao.PRODUTOS.forEach(function (produto) {
+              promocao.LOTES.forEach(function (lote) {
                 var li = document.createElement("li");
-                li.textContent = produto.NOME_PRODUTO + ": " +
-                  formatarMoeda(produto.PRECO_VENDA) + " → " + formatarMoeda(produto.PRECO_FINAL);
+                li.textContent = lote.NOME_PRODUTO + " · lote " + lote.CODIGO_LOTE + ": " +
+                  formatarMoeda(lote.PRECO_VENDA) + " → " + formatarMoeda(lote.PRECO_FINAL);
                 lista.appendChild(li);
               });
               celulaProdutos.appendChild(lista);
@@ -1829,9 +1837,8 @@
               var celulaAcoes = document.createElement("td");
               var descartar = criarBotaoAcao("btn-danger btnSelecionarDescarte",
                 lote.ID_LOTE, "fa-solid fa-trash-can");
-              descartar.title = "Descartar este lote";
-              descartar.dataset.texto = lote.NOME_PRODUTO + " · lote " + lote.CODIGO_LOTE +
-                " (saldo " + lote.QNT_LOTE + ")";
+              descartar.title = "Adicionar este lote ao descarte";
+              descartar.dataset.texto = lote.NOME_PRODUTO + " · lote " + lote.CODIGO_LOTE;
               descartar.dataset.saldo = lote.QNT_LOTE;
               celulaAcoes.appendChild(descartar);
 
@@ -1850,27 +1857,48 @@
           }
         }
 
+        // cada lote clicado entra na lista do descarte (uma linha por lote)
+        var itensDescarte = document.querySelector("#itensDescarte");
+
         listaVencidos.addEventListener("click", function (evento) {
           var botao = evento.target.closest(".btnSelecionarDescarte");
           if (!botao) return;
-          document.querySelector("#descarteIdLote").value = botao.dataset.id;
-          document.querySelector("#descarteLote").value = botao.dataset.texto;
-          var quantidade = document.querySelector("#descarteQuantidade");
-          quantidade.value = botao.dataset.saldo;
-          quantidade.max = botao.dataset.saldo;
+          var existente = itensDescarte.querySelector('tr[data-id-lote="' + botao.dataset.id + '"]');
+          if (!existente) {
+            var linha = document.createElement("tr");
+            linha.dataset.idLote = botao.dataset.id;
+            var remover = criarBotaoAcao("btn-danger btnRemoverItemDescarte", botao.dataset.id, "fa-solid fa-xmark");
+            remover.title = "Tirar do descarte";
+            var celulaRemover = document.createElement("td");
+            celulaRemover.appendChild(remover);
+            var celulaQuantidade = criarCampo("number", "descarte-quantidade", {
+              min: "1", step: "1", max: botao.dataset.saldo,
+            });
+            celulaQuantidade.querySelector("input").value = botao.dataset.saldo;
+            linha.append(
+              criarCelula(botao.dataset.texto),
+              criarCelula(botao.dataset.saldo),
+              celulaQuantidade,
+              celulaRemover,
+            );
+            itensDescarte.appendChild(linha);
+            existente = linha;
+          }
           var motivo = document.querySelector("#descarteMotivo");
           if (motivo.value == "") motivo.value = "Produto vencido";
-          quantidade.scrollIntoView({ behavior: "smooth" });
+          existente.querySelector(".descarte-quantidade").scrollIntoView({ behavior: "smooth" });
+        });
+
+        itensDescarte.addEventListener("click", function (evento) {
+          var botao = evento.target.closest(".btnRemoverItemDescarte");
+          if (botao) botao.closest("tr").remove();
         });
 
         // ──────────────────────────────────────────────
         // DESCARTES - REGISTRAR
         // ──────────────────────────────────────────────
         function limparDescarte() {
-          document.querySelector("#descarteIdLote").value = "";
-          document.querySelector("#descarteLote").value = "";
-          document.querySelector("#descarteQuantidade").value = "";
-          document.querySelector("#descarteQuantidade").removeAttribute("max");
+          itensDescarte.replaceChildren();
           document.querySelector("#descarteMotivo").value = "";
           var data = document.querySelector("#descarteData");
           data.value = hojeMais(0);
@@ -1884,25 +1912,30 @@
           var adm = exigirAdm();
           if (!adm) return;
 
-          var idLote = document.querySelector("#descarteIdLote").value;
-          var quantidade = document.querySelector("#descarteQuantidade").value;
+          var itens = [];
+          itensDescarte.querySelectorAll("tr").forEach(function (linha) {
+            itens.push({
+              idLote: linha.dataset.idLote,
+              quantidade: linha.querySelector(".descarte-quantidade").value,
+            });
+          });
           var motivo = document.querySelector("#descarteMotivo").value.trim();
           var data = document.querySelector("#descarteData").value;
 
-          if (idLote == "") {
-            alert("Selecione um lote na lista de produtos vencidos.");
+          if (itens.length == 0) {
+            alert("Adicione pelo menos um lote da lista de produtos vencidos.");
             return;
           }
-          if (quantidade == "" || motivo == "" || data == "") {
-            alert("Preencha a quantidade, o motivo e a data do descarte.");
+          var semQuantidade = itens.some(function (item) { return item.quantidade == ""; });
+          if (semQuantidade || motivo == "" || data == "") {
+            alert("Preencha a quantidade de cada lote, o motivo e a data do descarte.");
             return;
           }
 
           try {
             var resposta = await enviarJson("/descarte/cadastrar", {
-              idLote: idLote,
+              itens: itens,
               idAdm: adm.id,
-              quantidade: quantidade,
               motivo: motivo,
               dataDescarte: data,
             });
@@ -1933,11 +1966,12 @@
             if (!resposta.ok) throw new Error(resposta.erro);
             listaDescartes.replaceChildren();
             if (resposta.descartes.length == 0) {
-              linhaVazia(listaDescartes, 6, "Nenhum descarte encontrado.");
+              linhaVazia(listaDescartes, 7, "Nenhum descarte encontrado.");
             }
             resposta.descartes.forEach(function (descarte) {
               var linha = document.createElement("tr");
               linha.append(
+                criarCelula(descarte.ID_DESCARTE),
                 criarCelula(formatarDataHora(descarte.DATA_DESCARTE)),
                 criarCelula(descarte.NOME_PRODUTO),
                 criarCelula(descarte.CODIGO_LOTE),

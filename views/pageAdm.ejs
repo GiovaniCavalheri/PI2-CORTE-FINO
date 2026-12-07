@@ -293,9 +293,9 @@
             </div>
             <div>
               <label class="form-label">Quantidade em estoque *</label>
-              <!-- no cadastro vem do lote de entrada (somente leitura);
-                   na alteracao pode ser editada -->
-              <input type="number" id="estoqueProduto" placeholder="0" />
+              <!-- somente leitura: e a soma dos lotes (no cadastro vem do lote
+                   de entrada; depois muda por Compras, Pedidos e Descartes) -->
+              <input type="number" id="estoqueProduto" placeholder="0" readonly />
             </div>
           </div>
 
@@ -1011,7 +1011,7 @@
       <div class="page-content" id="section-promocoes">
         <div class="form-card">
           <div class="section-title section-title-spaced">
-            <i class="fa-solid fa-hourglass-half"></i> Produtos Próximos do Vencimento
+            <i class="fa-solid fa-hourglass-half"></i> Lotes Próximos do Vencimento
           </div>
           <div class="form-row cols-3">
             <div>
@@ -1049,7 +1049,8 @@
             <i class="fa-solid fa-percent"></i> Definir Promoção
           </div>
           <p class="pedidos-ajuda">
-            Produtos selecionados: <strong id="produtosSelecionadosPromocao">nenhum</strong>
+            Lotes selecionados: <strong id="produtosSelecionadosPromocao">nenhum</strong>
+            <br />A promoção vale só para as unidades dos lotes marcados (PROMOCAO_LOTE).
           </p>
           <div class="form-row cols-2">
             <div>
@@ -1092,7 +1093,7 @@
             <thead>
               <tr>
                 <th>Nº</th>
-                <th>Produtos (de → por)</th>
+                <th>Lotes (de → por)</th>
                 <th>Desconto</th>
                 <th>Período</th>
                 <th>Situação</th>
@@ -1132,16 +1133,20 @@
           <div class="section-title section-title-spaced">
             <i class="fa-solid fa-trash-can"></i> Registrar Descarte
           </div>
-          <input type="hidden" id="descarteIdLote" value="" />
-          <div class="form-row cols-2">
-            <div>
-              <label class="form-label">Lote selecionado *</label>
-              <input type="text" id="descarteLote" readonly placeholder="Clique em descartar em um lote acima" />
-            </div>
-            <div>
-              <label class="form-label">Quantidade descartada *</label>
-              <input type="number" id="descarteQuantidade" min="1" />
-            </div>
+          <!-- um descarte pode ter varios lotes (ITENS_DESCARTE): cada clique
+               em "descartar" na lista acima adiciona o lote aqui -->
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Produto · Lote</th>
+                  <th>Saldo</th>
+                  <th>Quantidade descartada *</th>
+                  <th class="table-actions"></th>
+                </tr>
+              </thead>
+              <tbody id="itensDescarte"></tbody>
+            </table>
           </div>
           <div class="form-row cols-2 form-row-spaced">
             <div>
@@ -1192,6 +1197,7 @@
           <table>
             <thead>
               <tr>
+                <th>Nº</th>
                 <th>Data</th>
                 <th>Produto</th>
                 <th>Lote</th>

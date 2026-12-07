@@ -1,8 +1,10 @@
 const Database = require("../database/database");
+const Pessoa = require("./pessoaModel");
 const {
   textoPreenchido,
   textoOuNulo,
   somenteDigitos,
+  sqlTelefoneDigitos,
   cpfValido,
   telefoneValido,
   idValido,
@@ -10,23 +12,17 @@ const {
   hoje,
 } = require("./validacao");
 
-class Cliente {
-  #id;
-  #nomeCliente;
+//Fisica (tabela CLIENTE): a pessoa que compra no site. Herda de Pessoa
+//nome, e-mail, telefone (celular), endereco e senha; aqui ficam CPF, RG,
+//data de nascimento e os dados que so o cliente tem. O socio (Assinatura,
+//tabela SOCIO) e uma pessoa fisica com assinatura.
+class Fisica extends Pessoa {
+  #cpf;
+  #rg;
   #dataNascimento;
-  #cpfCliente;
-  #rgCliente;
-  #emailCliente;
-  #enderecoCliente;
-  #telefone;
+  #endereco;
   #telComercial;
-  #cep;
-  #cidade;
-  #estado;
-  #bairro;
-  #numero;
   #complemento;
-  #senhaCliente;
 
   constructor(
     id,
@@ -46,36 +42,27 @@ class Cliente {
     complemento,
     senhaCliente,
   ) {
-    this.#id = id;
-    this.#nomeCliente = nomeCliente;
+    super(id, nomeCliente, emailCliente, telefone, cep, cidade, estado, bairro, numero, senhaCliente);
+    this.#cpf = cpfCliente;
+    this.#rg = rgCliente;
     this.#dataNascimento = dataNascimento;
-    this.#cpfCliente = cpfCliente;
-    this.#rgCliente = rgCliente;
-    this.#emailCliente = emailCliente;
-    this.#enderecoCliente = enderecoCliente;
-    this.#telefone = telefone;
+    this.#endereco = enderecoCliente;
     this.#telComercial = telComercial;
-    this.#cep = cep;
-    this.#cidade = cidade;
-    this.#estado = estado;
-    this.#bairro = bairro;
-    this.#numero = numero;
     this.#complemento = complemento;
-    this.#senhaCliente = senhaCliente;
   }
 
-  get id() {
-    return this.#id;
+  get cpf() {
+    return this.#cpf;
   }
-  set id(valor) {
-    this.#id = valor;
+  set cpf(valor) {
+    this.#cpf = valor;
   }
 
-  get nomeCliente() {
-    return this.#nomeCliente;
+  get rg() {
+    return this.#rg;
   }
-  set nomeCliente(valor) {
-    this.#nomeCliente = valor;
+  set rg(valor) {
+    this.#rg = valor;
   }
 
   get dataNascimento() {
@@ -85,39 +72,11 @@ class Cliente {
     this.#dataNascimento = valor;
   }
 
-  get cpfCliente() {
-    return this.#cpfCliente;
+  get endereco() {
+    return this.#endereco;
   }
-  set cpfCliente(valor) {
-    this.#cpfCliente = valor;
-  }
-
-  get rgCliente() {
-    return this.#rgCliente;
-  }
-  set rgCliente(valor) {
-    this.#rgCliente = valor;
-  }
-
-  get emailCliente() {
-    return this.#emailCliente;
-  }
-  set emailCliente(valor) {
-    this.#emailCliente = valor;
-  }
-
-  get enderecoCliente() {
-    return this.#enderecoCliente;
-  }
-  set enderecoCliente(valor) {
-    this.#enderecoCliente = valor;
-  }
-
-  get telefone() {
-    return this.#telefone;
-  }
-  set telefone(valor) {
-    this.#telefone = valor;
+  set endereco(valor) {
+    this.#endereco = valor;
   }
 
   get telComercial() {
@@ -127,41 +86,6 @@ class Cliente {
     this.#telComercial = valor;
   }
 
-  get cep() {
-    return this.#cep;
-  }
-  set cep(valor) {
-    this.#cep = valor;
-  }
-
-  get cidade() {
-    return this.#cidade;
-  }
-  set cidade(valor) {
-    this.#cidade = valor;
-  }
-
-  get estado() {
-    return this.#estado;
-  }
-  set estado(valor) {
-    this.#estado = valor;
-  }
-
-  get bairro() {
-    return this.#bairro;
-  }
-  set bairro(valor) {
-    this.#bairro = valor;
-  }
-
-  get numero() {
-    return this.#numero;
-  }
-  set numero(valor) {
-    this.#numero = valor;
-  }
-
   get complemento() {
     return this.#complemento;
   }
@@ -169,31 +93,62 @@ class Cliente {
     this.#complemento = valor;
   }
 
+  //nomes antigos (iguais as colunas de CLIENTE), usados pelos controllers
+  get nomeCliente() {
+    return this.nome;
+  }
+  set nomeCliente(valor) {
+    this.nome = valor;
+  }
+  get cpfCliente() {
+    return this.#cpf;
+  }
+  set cpfCliente(valor) {
+    this.#cpf = valor;
+  }
+  get rgCliente() {
+    return this.#rg;
+  }
+  set rgCliente(valor) {
+    this.#rg = valor;
+  }
+  get emailCliente() {
+    return this.email;
+  }
+  set emailCliente(valor) {
+    this.email = valor;
+  }
+  get enderecoCliente() {
+    return this.#endereco;
+  }
+  set enderecoCliente(valor) {
+    this.#endereco = valor;
+  }
   get senhaCliente() {
-    return this.#senhaCliente;
+    return this.senha;
   }
   set senhaCliente(valor) {
-    this.#senhaCliente = valor;
+    this.senha = valor;
   }
 
   //colunas gravadas no insert, na mesma ordem dos valores
   #valoresCadastro() {
     return [
-      this.#nomeCliente,
+      this.nome,
       this.#dataNascimento,
-      this.#cpfCliente,
-      this.#rgCliente,
-      this.#emailCliente,
-      this.#enderecoCliente,
-      this.#telefone,
+      this.#cpf,
+      this.#rg,
+      this.email,
+      this.#endereco,
+      this.telefone,
       this.#telComercial,
-      this.#cep,
-      this.#cidade,
-      this.#estado,
-      this.#bairro,
-      this.#numero,
+      this.cep,
+      this.cidade,
+      this.estado,
+      this.bairro,
+      this.numero,
       this.#complemento,
-      this.#senhaCliente,
+      this.senha,
     ];
   }
 
@@ -204,11 +159,11 @@ class Cliente {
   //Monta tambem o ENDERECO_CLIENTE. Devolve o texto do erro ou null
   validar() {
     if (
-      !textoPreenchido(this.#nomeCliente) ||
+      !textoPreenchido(this.nome) ||
       !textoPreenchido(this.#dataNascimento) ||
-      !textoPreenchido(this.#cpfCliente) ||
-      !textoPreenchido(this.#emailCliente) ||
-      !textoPreenchido(this.#telefone)
+      !textoPreenchido(this.#cpf) ||
+      !textoPreenchido(this.email) ||
+      !textoPreenchido(this.telefone)
     ) {
       return "Preencha nome, data de nascimento, CPF, e-mail e celular.";
     }
@@ -217,7 +172,7 @@ class Cliente {
     }
 
     //CPF e CEP ficam no banco somente com os digitos
-    let cpf = somenteDigitos(this.#cpfCliente);
+    let cpf = somenteDigitos(this.#cpf);
     if (cpf.length != 11) {
       return "O CPF precisa ter 11 dígitos.";
     }
@@ -225,55 +180,62 @@ class Cliente {
       return "CPF inválido. Confira os números digitados.";
     }
     //telefones ficam no banco como foram digitados; a regra confere os digitos
-    if (!telefoneValido(this.#telefone, true)) {
+    if (!telefoneValido(this.telefone, true)) {
       return "Celular inválido. Informe o DDD e os 9 dígitos, ex: (18)99999-9999.";
     }
     let telComercial = textoOuNulo(this.#telComercial);
     if (telComercial != null && !telefoneValido(telComercial, false)) {
       return "Telefone comercial inválido. Informe o DDD e o número, ex: (18)3333-3333.";
     }
-    let cep = textoOuNulo(this.#cep);
-    if (cep != null) {
-      cep = somenteDigitos(cep);
-      if (cep.length != 8) {
-        return "O CEP precisa ter 8 dígitos.";
-      }
-    }
-    let uf = textoOuNulo(this.#estado);
-    if (uf != null) {
-      uf = uf.toUpperCase();
-      if (uf.length != 2) {
-        return "A UF precisa ter 2 letras.";
-      }
+    //CEP e UF: regra comum a toda Pessoa
+    let erroEndereco = this.validarEndereco();
+    if (erroEndereco != null) {
+      return erroEndereco;
     }
 
-    this.#nomeCliente = this.#nomeCliente.trim();
-    this.#cpfCliente = cpf;
-    this.#rgCliente = textoOuNulo(this.#rgCliente);
-    this.#emailCliente = this.#emailCliente.trim();
-    this.#telefone = this.#telefone.trim();
+    this.nome = this.nome.trim();
+    this.#cpf = cpf;
+    this.#rg = textoOuNulo(this.#rg);
+    this.email = this.email.trim();
+    this.telefone = this.telefone.trim();
     this.#telComercial = telComercial;
-    this.#cep = cep;
-    this.#cidade = textoOuNulo(this.#cidade);
-    this.#estado = uf;
-    this.#bairro = textoOuNulo(this.#bairro);
-    this.#numero = textoOuNulo(this.#numero);
     this.#complemento = textoOuNulo(this.#complemento);
-    if (typeof this.#senhaCliente != "string") {
-      this.#senhaCliente = null;
+    if (typeof this.senha != "string") {
+      this.senha = null;
     }
 
     //ENDERECO_CLIENTE: junta as partes preenchidas ("Centro, 100, Sao Paulo, SP, 01001000")
     let partes = [
-      this.#bairro,
-      this.#numero,
+      this.bairro,
+      this.numero,
       this.#complemento,
-      this.#cidade,
-      this.#estado,
-      this.#cep,
+      this.cidade,
+      this.estado,
+      this.cep,
     ];
     let preenchidas = partes.filter((parte) => parte != null);
-    this.#enderecoCliente = preenchidas.length ? preenchidas.join(", ") : null;
+    this.#endereco = preenchidas.length ? preenchidas.join(", ") : null;
+    return null;
+  }
+
+  //CPF (unico no banco) e celular nao podem repetir entre clientes: confere
+  //antes de gravar para devolver uma mensagem em vez de erro 500.
+  //Na alteracao ignora o proprio cliente. Chamado depois do validar(),
+  //quando o CPF ja esta so com os digitos. Devolve a mensagem ou null
+  async #jaCadastrado() {
+    let sql =
+      "select sum(CPF_CLIENTE = ?) as cpf, sum(" + sqlTelefoneDigitos("TELEFONE") + " = ?) as telefone from CLIENTE where ID_CLIENTE <> ?";
+    let valores = [this.#cpf, somenteDigitos(this.telefone), idValido(this.id) ? this.id : 0];
+
+    let banco = new Database();
+    let linhas = await banco.ExecutaComando(sql, valores);
+
+    if (linhas[0]["cpf"] > 0) {
+      return "Este CPF já está cadastrado.";
+    }
+    if (linhas[0]["telefone"] > 0) {
+      return "Este celular já está cadastrado.";
+    }
     return null;
   }
 
@@ -287,6 +249,10 @@ class Cliente {
   //Devolve { ok, id } ou { ok: false, erro }
   async cadastrarComId() {
     let erro = this.validar();
+    if (erro != null) {
+      return { ok: false, erro: erro };
+    }
+    erro = await this.#jaCadastrado();
     if (erro != null) {
       return { ok: false, erro: erro };
     }
@@ -367,7 +333,7 @@ class Cliente {
 
     let lista = [];
     for (let i = 0; i < linhas.length; i++) {
-      lista.push(Cliente.#deLinha(linhas[i]));
+      lista.push(Fisica.#deLinha(linhas[i]));
     }
     return lista;
   }
@@ -379,15 +345,11 @@ class Cliente {
     let banco = new Database();
     let linhas = await banco.ExecutaComando(sql, [email]);
 
-    return linhas.map((linha) => Cliente.#deLinha(linha));
-  }
-
-  verificarSenha(senhaDigitada) {
-    return this.#senhaCliente === senhaDigitada;
+    return linhas.map((linha) => Fisica.#deLinha(linha));
   }
 
   static #deLinha(linha) {
-    return new Cliente(
+    return new Fisica(
       linha["ID_CLIENTE"],
       linha["NOME_CLIENTE"],
       linha["DATA_NASCIMENTO"],
@@ -409,10 +371,14 @@ class Cliente {
 
   //na alteracao a senha nao muda. Devolve { ok } ou { ok: false, erro }
   async alterar() {
-    if (!idValido(this.#id)) {
+    if (!idValido(this.id)) {
       return { ok: false, erro: "Cliente inválido." };
     }
     let erro = this.validar();
+    if (erro != null) {
+      return { ok: false, erro: erro };
+    }
+    erro = await this.#jaCadastrado();
     if (erro != null) {
       return { ok: false, erro: erro };
     }
@@ -420,21 +386,21 @@ class Cliente {
     let sql =
       "update CLIENTE set NOME_CLIENTE = ?, DATA_NASCIMENTO = ?, CPF_CLIENTE = ?, RG_CLIENTE = ?, EMAIL_CLIENTE = ?, ENDERECO_CLIENTE = ?, TELEFONE = ?, TEL_COMERCIAL = ?, CEP = ?, CIDADE = ?, ESTADO = ?, BAIRRO = ?, NUMERO = ?, COMPLEMENTO = ? where ID_CLIENTE = ?";
     let valores = [
-      this.#nomeCliente,
+      this.nome,
       this.#dataNascimento,
-      this.#cpfCliente,
-      this.#rgCliente,
-      this.#emailCliente,
-      this.#enderecoCliente,
-      this.#telefone,
+      this.#cpf,
+      this.#rg,
+      this.email,
+      this.#endereco,
+      this.telefone,
       this.#telComercial,
-      this.#cep,
-      this.#cidade,
-      this.#estado,
-      this.#bairro,
-      this.#numero,
+      this.cep,
+      this.cidade,
+      this.estado,
+      this.bairro,
+      this.numero,
       this.#complemento,
-      this.#id,
+      this.id,
     ];
 
     let banco = new Database();
@@ -444,4 +410,4 @@ class Cliente {
   }
 }
 
-module.exports = Cliente;
+module.exports = Fisica;

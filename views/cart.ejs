@@ -729,7 +729,11 @@
         let usuarioSalvo = localStorage.getItem("usuario_corte_fino");
         let idCliente = 0;
         if (usuarioSalvo != null) {
-          idCliente = JSON.parse(usuarioSalvo).id;
+          let usuario = JSON.parse(usuarioSalvo);
+          //so socio compra: o id de um fornecedor nao e id de cliente
+          if (usuario.tipo != "fornecedor") {
+            idCliente = usuario.id;
+          }
         }
 
 

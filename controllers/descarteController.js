@@ -10,17 +10,20 @@ class DescarteController {
     res.send({ ok: true, lotes: lotes });
   }
 
-  //body: { idLote, idAdm, quantidade, motivo, dataDescarte }
+  //body: { idAdm, motivo, dataDescarte, itens: [{ idLote, quantidade }] }
+  //(aceita tambem um lote so: { idLote, quantidade, ... })
   async cadastrar(req, res) {
+    let itens = req.body.itens;
+    if (itens == null && req.body.idLote != null) {
+      itens = [{ idLote: req.body.idLote, quantidade: req.body.quantidade }];
+    }
     let descarte = new Descarte(
       0,
-      req.body.idLote,
       req.body.idAdm,
       req.body.dataDescarte,
-      req.body.quantidade,
       req.body.motivo,
     );
-    let resultado = await descarte.registrar();
+    let resultado = await descarte.registrar(itens);
     res.send(resultado);
   }
 

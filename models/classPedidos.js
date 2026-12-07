@@ -1,7 +1,6 @@
 const Database = require("../database/database");
 const Promocao = require("./promocaoModel");
 const ItemPedido = require("./itemPedidoModel");
-const ItemPedidoLote = require("./itemPedidoLoteModel");
 const { idValido, textoOuNulo } = require("./validacao");
 
 //status inicial: o pagamento e feito na entrega
@@ -81,7 +80,7 @@ function erroEstoque(idProduto) {
   return erro;
 }
 
-class Pedidos {
+class Pedido {
   #id;
   #idCliente;
   #valorPedido;
@@ -196,18 +195,18 @@ class Pedidos {
     };
   }
 
-  //grava o pedido numa transacao (tudo ou nada): confere e baixa o estoque,
-  //grava PEDIDOS e ITENS_PEDIDOS. itens ja validados e sem produto repetido
+  //grava o pedido numa transacao (tudo ou nada): a venda sai so de lotes
+  //(os que estao na validade, primeiro os que vencem antes). Cada lote usado
+  //vira uma linha em ITENS_PEDIDOS, com o preco do lote (promocao do lote em
+  //vigor, ou o preco de venda). itens ja validados e sem produto repetido
   async #gravar(idCliente, itens) {
     let banco = new Database();
     try {
       return await banco.ExecutaTransacao(async (executar) => {
         //"for update" trava as linhas dos produtos ate o fim da transacao
-        //PRECO_ATUAL ja vem com o desconto da promocao em vigor, se houver
+        //(mesma ordem do descarte: primeiro produto, depois lote)
         let produtos = await executar(
-          "select p.ID_PRODUTO, " +
-            Promocao.SQL_PRECO_ATUAL +
-            " as PRECO_ATUAL, p.QNT_ESTOQUE, c.NOME_CATEGORIA " +
+          "select p.ID_PRODUTO, c.NOME_CATEGORIA " +
             "from PRODUTOS p inner join CATEGORIAS_PRODUTO c on c.ID_CATEGORIA = p.ID_CATEGORIA " +
             "where p.ID_PRODUTO in (?) for update",
           [itens.map((item) => item.idProduto)],
@@ -217,83 +216,77 @@ class Pedidos {
         //valor calculado com o preco do banco (em centavos para nao perder precisao)
         let centavos = 0;
         let tipos = new Set();
+        //de qual lote saiu cada quantidade (vira ITENS_PEDIDOS)
+        let baixas = [];
+
         for (let item of itens) {
           let produto = porId.get(item.idProduto);
-          if (!produto || produto.QNT_ESTOQUE < item.quantidade) {
+          if (!produto) {
             throw erroEstoque(item.idProduto);
           }
-          centavos += Math.round(Number(produto.PRECO_ATUAL) * 100) * item.quantidade;
           tipos.add(tipoDaCategoria(produto.NOME_CATEGORIA));
+
+          //lotes vencidos ficam para o descarte e nao sao vendidos
+          let lotes = await executar(
+            "select l.ID_LOTE, l.QNT_LOTE, " +
+              Promocao.SQL_PRECO_LOTE +
+              " as PRECO " +
+              "from LOTE l inner join PRODUTOS p on p.ID_PRODUTO = l.ID_PRODUTO " +
+              "where l.ID_PRODUTO = ? and l.QNT_LOTE > 0 and l.DATA_VALIDADE >= curdate() " +
+              "order by l.DATA_VALIDADE, l.ID_LOTE for update of l",
+            [item.idProduto],
+          );
+          let disponivel = lotes.reduce((soma, lote) => soma + lote.QNT_LOTE, 0);
+          if (disponivel < item.quantidade) {
+            throw erroEstoque(item.idProduto);
+          }
+
+          let restante = item.quantidade;
+          for (let lote of lotes) {
+            if (restante == 0) break;
+            let baixa = Math.min(restante, lote.QNT_LOTE);
+            centavos += Math.round(Number(lote.PRECO) * 100) * baixa;
+            baixas.push({
+              idProduto: item.idProduto,
+              idLote: lote.ID_LOTE,
+              quantidade: baixa,
+              observacao: item.observacao,
+            });
+            restante -= baixa;
+          }
         }
         //pedido com tipos diferentes de carne e registrado como Kit
         let tipo = tipos.size === 1 ? [...tipos][0] : "Kit";
         let valor = centavos / 100;
 
-        //de qual lote saiu cada quantidade: gravado em ITENS_PEDIDO_LOTE para
-        //o cancelamento devolver ao lote certo
-        let baixasLote = [];
-
-        for (let item of itens) {
+        //baixa no lote e no estoque do produto
+        for (let baixa of baixas) {
           await executar(
-            "update PRODUTOS set QNT_ESTOQUE = QNT_ESTOQUE - ? where ID_PRODUTO = ?",
-            [item.quantidade, item.idProduto],
+            "update LOTE set QNT_LOTE = QNT_LOTE - ? where ID_LOTE = ?",
+            [baixa.quantidade, baixa.idLote],
           );
-
-          //baixa tambem dos lotes, primeiro os que vencem antes (lotes vencidos
-          //ficam para o descarte). Estoque antigo, de antes dos lotes, nao tem
-          //lote: nesse caso a baixa fica so no produto.
-          let lotes = await executar(
-            "select ID_LOTE, QNT_LOTE from LOTE " +
-              "where ID_PRODUTO = ? and QNT_LOTE > 0 and DATA_VALIDADE >= curdate() " +
-              "order by DATA_VALIDADE, ID_LOTE for update",
-            [item.idProduto],
+          await executar(
+            "update PRODUTOS set QNT_ESTOQUE = greatest(QNT_ESTOQUE - ?, 0) where ID_PRODUTO = ?",
+            [baixa.quantidade, baixa.idProduto],
           );
-          let restante = item.quantidade;
-          for (let lote of lotes) {
-            if (restante == 0) break;
-            let baixa = Math.min(restante, lote.QNT_LOTE);
-            await executar(
-              "update LOTE set QNT_LOTE = QNT_LOTE - ? where ID_LOTE = ?",
-              [baixa, lote.ID_LOTE],
-            );
-            baixasLote.push({
-              idProduto: item.idProduto,
-              idLote: lote.ID_LOTE,
-              quantidade: baixa,
-            });
-            restante -= baixa;
-          }
         }
 
         let pedido = await executar(
           "insert into PEDIDOS (ID_CLIENTE, VALOR_PEDIDO, TIPO_PEDIDO, STATUS_PEDIDO) values (?,?,?,?)",
           [idCliente, valor, tipo, STATUS_INICIAL],
         );
-        //itens e lotes gravados pelos models, na mesma transacao (executar):
+        //itens gravados pelo model, na mesma transacao (executar):
         //se algum falhar, o erro desfaz o pedido inteiro
-        for (let item of itens) {
+        for (let baixa of baixas) {
           let itemPedido = new ItemPedido(
             pedido.insertId,
-            item.idProduto,
-            item.quantidade,
-            item.observacao,
+            baixa.idLote,
+            baixa.quantidade,
+            baixa.observacao,
           );
           let gravouItem = await itemPedido.cadastrar(executar);
           if (!gravouItem.ok) {
             throw new Error(gravouItem.erro || "Falha ao gravar o item do pedido.");
-          }
-        }
-        //depois dos itens (a tabela de lotes aponta para ITENS_PEDIDOS)
-        for (let baixa of baixasLote) {
-          let itemLote = new ItemPedidoLote(
-            pedido.insertId,
-            baixa.idProduto,
-            baixa.idLote,
-            baixa.quantidade,
-          );
-          let gravouLote = await itemLote.cadastrar(executar);
-          if (!gravouLote.ok) {
-            throw new Error(gravouLote.erro || "Falha ao gravar o lote do item.");
           }
         }
 
@@ -307,8 +300,9 @@ class Pedidos {
     }
   }
 
-  //pedidos com o nome do cliente e os itens (nome do produto, quantidade e
-  //observacao do cliente)
+  //pedidos com o nome do cliente e os itens. Os itens vem por lote
+  //(ITENS_PEDIDOS) e sao somados por produto para a tela; LOTES = codigos
+  //dos lotes de onde o produto saiu
   async listarDetalhado() {
     let banco = new Database();
     let pedidos = await banco.ExecutaComando(
@@ -318,8 +312,13 @@ class Pedidos {
         "order by p.ID_PEDIDO desc",
     );
     let itens = await banco.ExecutaComando(
-      "select i.ID_PEDIDO, i.ID_PRODUTO, pr.NOME_PRODUTO, i.QNT_PEDIDO, i.OBSERVACAO_PEDIDO " +
-        "from ITENS_PEDIDOS i inner join PRODUTOS pr on pr.ID_PRODUTO = i.ID_PRODUTO",
+      "select i.ID_PEDIDO, l.ID_PRODUTO, pr.NOME_PRODUTO, sum(i.QNT_PEDIDO) as QNT_PEDIDO, " +
+        "max(i.OBSERVACAO_PEDIDO) as OBSERVACAO_PEDIDO, " +
+        "group_concat(l.CODIGO_LOTE order by l.DATA_VALIDADE separator ', ') as LOTES " +
+        "from ITENS_PEDIDOS i " +
+        "inner join LOTE l on l.ID_LOTE = i.ID_LOTE " +
+        "inner join PRODUTOS pr on pr.ID_PRODUTO = l.ID_PRODUTO " +
+        "group by i.ID_PEDIDO, l.ID_PRODUTO, pr.NOME_PRODUTO",
     );
 
     return pedidos.map((pedido) => ({
@@ -330,8 +329,8 @@ class Pedidos {
 
   //muda o status do pedido (tela de Pedidos do admin), numa transacao.
   //pedido Entregue ou Cancelado esta encerrado e nao muda mais.
-  //Cancelado devolve as quantidades dos itens ao estoque do produto e
-  //a cada lote de onde saiu (ITENS_PEDIDO_LOTE).
+  //Cancelado devolve a cada lote exatamente o que saiu dele (ITENS_PEDIDOS)
+  //e soma de volta no estoque do produto do lote.
   async alterarStatus(id, novoStatus) {
     if (!idValido(id) || !STATUS_PEDIDO.includes(novoStatus)) {
       return { ok: false, erro: "Status inválido." };
@@ -359,18 +358,13 @@ class Pedidos {
         let itens = await new ItemPedido().listarPorPedido(id, executar);
         for (let i = 0; i < itens.length; i++) {
           await executar(
-            "update PRODUTOS set QNT_ESTOQUE = QNT_ESTOQUE + ? where ID_PRODUTO = ?",
-            [itens[i].qntPedido, itens[i].idProduto],
-          );
-        }
-
-        //devolve a cada lote exatamente o que saiu dele. Pedidos antigos
-        //(de antes desse controle) nao tem linhas aqui: voltam so ao produto
-        let lotes = await new ItemPedidoLote().listarPorPedido(id, executar);
-        for (let i = 0; i < lotes.length; i++) {
-          await executar(
             "update LOTE set QNT_LOTE = QNT_LOTE + ? where ID_LOTE = ?",
-            [lotes[i].qnt, lotes[i].idLote],
+            [itens[i].qntPedido, itens[i].idLote],
+          );
+          await executar(
+            "update PRODUTOS p inner join LOTE l on l.ID_PRODUTO = p.ID_PRODUTO " +
+              "set p.QNT_ESTOQUE = p.QNT_ESTOQUE + ? where l.ID_LOTE = ?",
+            [itens[i].qntPedido, itens[i].idLote],
           );
         }
       }
@@ -402,7 +396,7 @@ class Pedidos {
     let lista = [];
     for (let i = 0; i < linhas.length; i++) {
       let linha = linhas[i];
-      let pedido = new Pedidos(
+      let pedido = new Pedido(
         linha["ID_PEDIDO"],
         linha["ID_CLIENTE"],
         linha["VALOR_PEDIDO"],
@@ -435,4 +429,4 @@ class Pedidos {
   }
 }
 
-module.exports = Pedidos;
+module.exports = Pedido;

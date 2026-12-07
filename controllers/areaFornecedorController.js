@@ -1,16 +1,16 @@
-const Produtos = require("../models/produtosModel");
+const Produto = require("../models/produtosModel");
 const Lote = require("../models/loteModel");
-const CategoriasProduto = require("../models/categoriaProdutoModel");
+const Categoria = require("../models/categoriaProdutoModel");
 const Marca = require("../models/marcaModel");
 
 //area do fornecedor: cadastro de produtos com lotes.
 //So chega aqui quem passou pelo middleware exigirFornecedor (req.fornecedor).
 //O controller so le a requisicao e devolve a resposta:
-//as regras ficam nos models (Produtos.cadastrarComLotes e Lote.cadastrarNoProduto)
+//as regras ficam nos models (Produto.cadastrarComLotes e Lote.cadastrarNoProduto)
 class AreaFornecedorController {
   async produtosView(req, res) {
-    let produtos = await new Produtos().listarDetalhado();
-    let categorias = await new CategoriasProduto().listar();
+    let produtos = await new Produto().listarDetalhado();
+    let categorias = await new Categoria().listar();
     let marcas = await new Marca().listar();
 
     res.render("fornecedorProdutos", {
@@ -25,14 +25,14 @@ class AreaFornecedorController {
   }
 
   async listarProdutos(req, res) {
-    res.send(await new Produtos().listarDetalhado());
+    res.send(await new Produto().listarDetalhado());
   }
 
   //body: { nome, categoria, marca, preco, descricao, lotes: [...] }
   async cadastrarProduto(req, res) {
     let body = req.body;
     //estoque e validade sao calculados a partir dos lotes no model
-    let produto = new Produtos(
+    let produto = new Produto(
       0,
       body.categoria,
       body.marca,

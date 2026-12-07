@@ -1,11 +1,11 @@
-const Produtos = require("../models/produtosModel");
-const CategoriasProduto = require("../models/categoriaProdutoModel");
+const Produto = require("../models/produtosModel");
+const Categoria = require("../models/categoriaProdutoModel");
 const Marca = require("../models/marcaModel");
 
 //o controller so le a requisicao e devolve a resposta:
-//as regras de validacao ficam no model (Produtos.validar)
+//as regras de validacao ficam no model (Produto.validar)
 function produtoDoFormulario(id, body) {
-  return new Produtos(
+  return new Produto(
     id,
     body.categoria,
     body.marca,
@@ -19,13 +19,13 @@ function produtoDoFormulario(id, body) {
 
 class ProdutoController {
   async listar(req, res) {
-    let produtos = await new Produtos().listarDetalhado();
+    let produtos = await new Produto().listarDetalhado();
     res.send(produtos);
   }
 
   async buscar(req, res) {
     //o model ja devolve um objeto comum (linha do banco com o JOIN)
-    let produto = await new Produtos().buscarPorId(req.params.id);
+    let produto = await new Produto().buscarPorId(req.params.id);
     if (produto == null) {
       res.send({ ok: false, erro: "Produto não encontrado." });
     } else {
@@ -34,13 +34,13 @@ class ProdutoController {
   }
 
   async produtosView(req, res) {
-    let produtos = await new Produtos().listarDetalhado();
+    let produtos = await new Produto().listarDetalhado();
     res.render("products", { produtos: produtos });
   }
 
   async painelView(req, res) {
-    let produtos = await new Produtos().listarDetalhado();
-    let categorias = await new CategoriasProduto().listar();
+    let produtos = await new Produto().listarDetalhado();
+    let categorias = await new Categoria().listar();
     let marcas = await new Marca().listar();
 
     res.render("pageAdm", {
@@ -68,7 +68,7 @@ class ProdutoController {
 
   //exclusao via fetch
   async excluir(req, res) {
-    res.send(await new Produtos().excluir(req.params.id));
+    res.send(await new Produto().excluir(req.params.id));
   }
 }
 

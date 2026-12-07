@@ -1,6 +1,6 @@
 const Database = require("../database/database");
 
-class CompraLote {
+class It_Compra {
   #idCompra;
   #idLote;
   #qntComprada;
@@ -76,7 +76,7 @@ class CompraLote {
     let lista = [];
     for (let i = 0; i < linhas.length; i++) {
       let linha = linhas[i];
-      let compraLote = new CompraLote(
+      let compraLote = new It_Compra(
         linha["ID_COMPRA"],
         linha["ID_LOTE"],
         linha["QNT_COMPRADA"],
@@ -105,4 +105,4 @@ class CompraLote {
   }
 }
 
-module.exports = CompraLote;
+module.exports = It_Compra;

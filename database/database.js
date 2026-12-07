@@ -1,6 +1,9 @@
 const mysql = require("mysql2");
 
 class Database {
+  //um pool so para o sistema todo: antes cada new Database() abria um pool
+  //novo e as conexoes ociosas se acumulavam ("Too many connections")
+  static #pool = null;
   #conexao;
 
   get conexao() {
@@ -11,7 +14,7 @@ class Database {
   }
 
   constructor() {
-    this.#conexao = mysql.createPool({
+    this.#conexao = Database.#pool ??= mysql.createPool({
       host: "132.226.245.178",
       database: "PFS1_10442521489",
       user: "10442521489",

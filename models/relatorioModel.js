@@ -43,7 +43,8 @@ class Relatorio {
       "sum(i.QNT_PEDIDO) as QNT_VENDIDA, count(distinct pe.ID_PEDIDO) as NUM_PEDIDOS " +
       "from ITENS_PEDIDOS i " +
       "inner join PEDIDOS pe on pe.ID_PEDIDO = i.ID_PEDIDO " +
-      "inner join PRODUTOS p on p.ID_PRODUTO = i.ID_PRODUTO " +
+      "inner join LOTE l on l.ID_LOTE = i.ID_LOTE " +
+      "inner join PRODUTOS p on p.ID_PRODUTO = l.ID_PRODUTO " +
       "inner join CATEGORIAS_PRODUTO c on c.ID_CATEGORIA = p.ID_CATEGORIA " +
       "inner join MARCA m on m.ID_MARCA = p.ID_MARCA " +
       "where pe.STATUS_PEDIDO <> 'Cancelado'" +
@@ -57,7 +58,8 @@ class Relatorio {
   }
 
   //R2 - produtos descartados no periodo, com o valor perdido
-  //(quantidade descartada x preco pago pelo lote na compra)
+  //(quantidade descartada de cada lote x preco pago pelo lote na compra).
+  //DESCARTE e o cabecalho (data, motivo, adm); ITENS_DESCARTE tem os lotes
   async descartados(dataInicio, dataFim) {
     let periodo = validarPeriodo(dataInicio, dataFim);
     if (periodo.erro) {
@@ -77,10 +79,11 @@ class Relatorio {
 
     let sql =
       "select p.ID_PRODUTO, p.NOME_PRODUTO, c.NOME_CATEGORIA, " +
-      "sum(d.QNT_DESCARTADA) as QNT_DESCARTADA, count(*) as NUM_DESCARTES, " +
-      "sum(d.QNT_DESCARTADA * coalesce(cl.VALOR_COMPRA, 0)) as VALOR_PERDIDO " +
+      "sum(it.QNT_DESCARTADA) as QNT_DESCARTADA, count(distinct d.ID_DESCARTE) as NUM_DESCARTES, " +
+      "sum(it.QNT_DESCARTADA * coalesce(cl.VALOR_COMPRA, 0)) as VALOR_PERDIDO " +
       "from DESCARTE d " +
-      "inner join LOTE l on l.ID_LOTE = d.ID_LOTE " +
+      "inner join ITENS_DESCARTE it on it.ID_DESCARTE = d.ID_DESCARTE " +
+      "inner join LOTE l on l.ID_LOTE = it.ID_LOTE " +
       "inner join PRODUTOS p on p.ID_PRODUTO = l.ID_PRODUTO " +
       "inner join CATEGORIAS_PRODUTO c on c.ID_CATEGORIA = p.ID_CATEGORIA " +
       "left join COMPRA_LOTE cl on cl.ID_LOTE = l.ID_LOTE " +
@@ -94,7 +97,7 @@ class Relatorio {
     return { ok: true, linhas: linhas };
   }
 
-  //R3 - produtos que mais entraram em promocao.
+  //R3 - produtos que mais entraram em promocao (por algum dos seus lotes).
   //Periodo opcional: conta as promocoes que tiveram algum dia dentro dele
   async maisPromocoes(dataInicio, dataFim) {
     let periodo = validarPeriodo(dataInicio, dataFim);
@@ -115,10 +118,11 @@ class Relatorio {
 
     let sql =
       "select p.ID_PRODUTO, p.NOME_PRODUTO, c.NOME_CATEGORIA, m.NOME_MARCA, " +
-      "count(*) as NUM_PROMOCOES, max(pr.DATA_INICIO) as ULTIMA_PROMOCAO " +
-      "from PROMOCAO_PRODUTO pp " +
-      "inner join PROMOCAO pr on pr.ID_PROMOCAO = pp.ID_PROMOCAO " +
-      "inner join PRODUTOS p on p.ID_PRODUTO = pp.ID_PRODUTO " +
+      "count(distinct pr.ID_PROMOCAO) as NUM_PROMOCOES, max(pr.DATA_INICIO) as ULTIMA_PROMOCAO " +
+      "from PROMOCAO_LOTE pl " +
+      "inner join PROMOCAO pr on pr.ID_PROMOCAO = pl.ID_PROMOCAO " +
+      "inner join LOTE l on l.ID_LOTE = pl.ID_LOTE " +
+      "inner join PRODUTOS p on p.ID_PRODUTO = l.ID_PRODUTO " +
       "inner join CATEGORIAS_PRODUTO c on c.ID_CATEGORIA = p.ID_CATEGORIA " +
       "inner join MARCA m on m.ID_MARCA = p.ID_MARCA " +
       "where 1 = 1" +

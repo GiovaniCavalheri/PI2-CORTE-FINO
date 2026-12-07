@@ -1,7 +1,7 @@
 const Database = require("../database/database");
 const { textoPreenchido, idValido } = require("./validacao");
 
-class CategoriasProduto {
+class Categoria {
   #id;
   #nomeCategoria;
   #descricao;
@@ -104,7 +104,7 @@ class CategoriasProduto {
     let lista = [];
     for (let i = 0; i < linhas.length; i++) {
       let linha = linhas[i];
-      let categoria = new CategoriasProduto(
+      let categoria = new Categoria(
         linha["ID_CATEGORIA"],
         linha["NOME_CATEGORIA"],
         linha["DESCRICAO"],
@@ -149,7 +149,7 @@ class CategoriasProduto {
     if (linhas.length == 0) {
       return null;
     } else {
-      return new CategoriasProduto(
+      return new Categoria(
         linhas[0]["ID_CATEGORIA"],
         linhas[0]["NOME_CATEGORIA"],
         linhas[0]["DESCRICAO"],
@@ -158,4 +158,4 @@ class CategoriasProduto {
   }
 }
 
-module.exports = CategoriasProduto;
+module.exports = Categoria;

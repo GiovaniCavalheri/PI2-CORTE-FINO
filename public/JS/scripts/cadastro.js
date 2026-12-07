@@ -529,7 +529,7 @@ async function enviarCadastro(tipoForm) {
 
       const cadastroUsuario = await enviarJson("/usuario/cadastrar", usuario);
       if (!cadastroUsuario.ok || !cadastroUsuario.id) {
-        throw new Error("Não foi possível cadastrar os dados do usuário.");
+        throw new Error(cadastroUsuario.erro || "Não foi possível cadastrar os dados do usuário.");
       }
 
       const dataAdesao = new Date();
@@ -585,7 +585,7 @@ async function enviarCadastro(tipoForm) {
         senhaFornecedor: document.querySelector("#senhaFornecedor").value,
       });
       if (!resultado.ok) {
-        throw new Error("Não foi possível cadastrar o fornecedor.");
+        throw new Error(resultado.erro || "Não foi possível cadastrar o fornecedor.");
       }
     }
 

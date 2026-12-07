@@ -1,8 +1,10 @@
 const Database = require("../database/database");
-const Cliente = require("./clientesModel");
+const Fisica = require("./clientesModel");
 const { idValido, dataValida } = require("./validacao");
 
-class Socio {
+//Assinatura (tabela SOCIO): a assinatura de socio de uma Fisica
+//(ID_SOCIO = ID_CLIENTE), com a data de adesao e a de vencimento
+class Assinatura {
   #id;
   #dataAdesao;
   #dataVencimento;
@@ -76,7 +78,7 @@ class Socio {
       return { ok: false, erro: "Sócio inválido." };
     }
     //o socio e um CLIENTE (ID_SOCIO = ID_CLIENTE): os pedidos ficam no cliente
-    if (await new Cliente().possuiPedidosEmAberto(id)) {
+    if (await new Fisica().possuiPedidosEmAberto(id)) {
       return {
         ok: false,
         erro: "Este sócio possui pedidos em aberto e não pode ser excluído.",
@@ -113,7 +115,7 @@ class Socio {
     let lista = [];
     for (let i = 0; i < linhas.length; i++) {
       let linha = linhas[i];
-      let socio = new Socio(
+      let socio = new Assinatura(
         linha["ID_SOCIO"],
         linha["DATA_ADESAO"],
         linha["DATA_VENCIMENTO"],
@@ -158,4 +160,4 @@ class Socio {
   }
 }
 
-module.exports = Socio;
+module.exports = Assinatura;

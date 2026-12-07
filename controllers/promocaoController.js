@@ -10,7 +10,7 @@ class PromocaoController {
     res.send(resultado);
   }
 
-  //body: { idsProdutos: [..], tipo: "percentual" | "preco", valor, dataInicio, dataFim }
+  //body: { idsLotes: [..], tipo: "percentual" | "preco", valor, dataInicio, dataFim }
   async cadastrar(req, res) {
     let tipo = req.body.tipo;
     let valor = req.body.valor;
@@ -24,7 +24,7 @@ class PromocaoController {
       tipo == "preco" ? valor : null,
       1,
     );
-    let resultado = await promocao.cadastrarCompleta(req.body.idsProdutos);
+    let resultado = await promocao.cadastrarCompleta(req.body.idsLotes);
     res.send(resultado);
   }
 

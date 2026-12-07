@@ -1,10 +1,10 @@
-const CategoriasProduto = require("../models/categoriaProdutoModel");
+const Categoria = require("../models/categoriaProdutoModel");
 
 //o controller so le a requisicao e devolve a resposta:
-//as regras de validacao ficam no model (CategoriasProduto.validar)
+//as regras de validacao ficam no model (Categoria.validar)
 class CategoriaController {
   async listar(req, res) {
-    let categorias = await new CategoriasProduto().listar();
+    let categorias = await new Categoria().listar();
 
     //monta a lista so com os campos que a tela usa
     let lista = [];
@@ -19,7 +19,7 @@ class CategoriaController {
   }
 
   async buscar(req, res) {
-    let categoria = await new CategoriasProduto().buscarPorId(req.params.id);
+    let categoria = await new Categoria().buscarPorId(req.params.id);
     if (categoria == null) {
       res.send({ ok: false, erro: "Categoria não encontrada." });
     } else {
@@ -36,12 +36,12 @@ class CategoriaController {
   }
 
   async cadastrar(req, res) {
-    let categoria = new CategoriasProduto(0, req.body.nome, req.body.descricao);
+    let categoria = new Categoria(0, req.body.nome, req.body.descricao);
     res.send(await categoria.cadastrar());
   }
 
   async alterar(req, res) {
-    let categoria = new CategoriasProduto(
+    let categoria = new Categoria(
       req.body.id,
       req.body.nome,
       req.body.descricao,
@@ -50,7 +50,7 @@ class CategoriaController {
   }
 
   async excluir(req, res) {
-    res.send(await new CategoriasProduto().excluir(req.params.id));
+    res.send(await new Categoria().excluir(req.params.id));
   }
 }
 

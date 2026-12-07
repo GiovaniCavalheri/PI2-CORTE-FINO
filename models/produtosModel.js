@@ -9,7 +9,7 @@ const SQL_VALIDADE_LOTE =
   "(select min(l.DATA_VALIDADE) from LOTE l " +
   "where l.ID_PRODUTO = p.ID_PRODUTO and l.QNT_LOTE > 0)";
 
-class Produtos {
+class Produto {
   #id;
   #idCategoria;
   #idMarca;
@@ -271,8 +271,10 @@ class Produtos {
 
   //usados antes de excluir: o produto nao pode estar em pedido, lote ou promocao
   async possuiPedidos(id) {
+    //o item do pedido aponta para o lote; o lote, para o produto
     let sql =
-      "select count(*) as total from ITENS_PEDIDOS where ID_PRODUTO = ?";
+      "select count(*) as total from ITENS_PEDIDOS i " +
+      "inner join LOTE l on l.ID_LOTE = i.ID_LOTE where l.ID_PRODUTO = ?";
     let valores = [id];
 
     let banco = new Database();
@@ -293,7 +295,8 @@ class Produtos {
 
   async possuiPromocoes(id) {
     let sql =
-      "select count(*) as total from PROMOCAO_PRODUTO where ID_PRODUTO = ?";
+      "select count(*) as total from PROMOCAO_LOTE pl " +
+      "inner join LOTE l on l.ID_LOTE = pl.ID_LOTE where l.ID_PRODUTO = ?";
     let valores = [id];
 
     let banco = new Database();
@@ -311,7 +314,7 @@ class Produtos {
     let lista = [];
     for (let i = 0; i < linhas.length; i++) {
       let linha = linhas[i];
-      let produto = new Produtos(
+      let produto = new Produto(
         linha["ID_PRODUTO"],
         linha["ID_CATEGORIA"],
         linha["ID_MARCA"],
@@ -327,7 +330,9 @@ class Produtos {
     return lista;
   }
 
-  //devolve { ok } ou { ok: false, erro }
+  //altera os dados do produto. O estoque (QNT_ESTOQUE) nao muda aqui: ele e
+  //a soma dos lotes (entra por Compras/lote de entrada, sai por Pedidos e
+  //Descartes). Devolve { ok } ou { ok: false, erro }
   async alterar() {
     if (!idValido(this.#id)) {
       return { ok: false, erro: "Produto inválido." };
@@ -338,14 +343,13 @@ class Produtos {
     }
 
     let sql =
-      "update PRODUTOS set ID_CATEGORIA = ?, ID_MARCA = ?, NOME_PRODUTO = ?, DESCRICAO = ?, PRECO_VENDA = ?, QNT_ESTOQUE = ?, DATA_VALIDADE = ? where ID_PRODUTO = ?";
+      "update PRODUTOS set ID_CATEGORIA = ?, ID_MARCA = ?, NOME_PRODUTO = ?, DESCRICAO = ?, PRECO_VENDA = ?, DATA_VALIDADE = ? where ID_PRODUTO = ?";
     let valores = [
       this.#idCategoria,
       this.#idMarca,
       this.#nomeProduto,
       this.#descricao,
       this.#precoVenda,
-      this.#qntEstoque,
       this.#dataValidade,
       this.#id,
     ];
@@ -357,7 +361,9 @@ class Produtos {
   }
 
   //listagem com JOIN para trazer o nome da categoria e da marca.
-  //PRECO_ATUAL = preco com a promocao em vigor (ou o preco de venda)
+  //PRECO_ATUAL = preco do lote que sai primeiro, com a promocao do lote em
+  //vigor (ou o preco de venda)
+  //QNT_DISPONIVEL = o que pode ser vendido: saldo dos lotes na validade
   //DATA_VALIDADE = validade cadastrada no produto
   //VALIDADE_LOTE = validade do lote com saldo que vence primeiro (ou null)
   async listarDetalhado() {
@@ -368,7 +374,9 @@ class Produtos {
       " as VALIDADE_LOTE, " +
       "p.ID_CATEGORIA, p.ID_MARCA, c.NOME_CATEGORIA, m.NOME_MARCA, " +
       Promocao.SQL_PRECO_ATUAL +
-      " as PRECO_ATUAL " +
+      " as PRECO_ATUAL, " +
+      Lote.SQL_QNT_DISPONIVEL +
+      " as QNT_DISPONIVEL " +
       "from PRODUTOS p " +
       "inner join CATEGORIAS_PRODUTO c on p.ID_CATEGORIA = c.ID_CATEGORIA " +
       "inner join MARCA m on p.ID_MARCA = m.ID_MARCA";
@@ -408,4 +416,4 @@ class Produtos {
   }
 }
 
-module.exports = Produtos;
+module.exports = Produto;

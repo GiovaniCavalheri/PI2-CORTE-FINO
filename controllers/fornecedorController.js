@@ -1,9 +1,9 @@
-const Fornecedor = require("../models/fornecedorModel");
+const Juridica = require("../models/fornecedorModel");
 
 //o controller so le a requisicao e devolve a resposta:
-//as regras de validacao ficam no model (Fornecedor.validar)
+//as regras de validacao ficam no model (Juridica.validar)
 function fornecedorDoFormulario(id, body, senha) {
-  return new Fornecedor(
+  return new Juridica(
     id,
     body.cnpjFornecedor,
     body.nomeFornecedor,
@@ -30,7 +30,7 @@ class FornecedorController {
   }
 
   async listar(req, res) {
-    let fornecedores = await new Fornecedor().listar();
+    let fornecedores = await new Juridica().listar();
 
     //monta a lista sem a senha
     let lista = [];
