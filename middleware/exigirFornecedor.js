@@ -1,4 +1,4 @@
-const Fornecedor = require("../models/fornecedorModel");
+const Juridica = require("../models/fornecedorModel");
 
 //cookie assinado gravado no login do fornecedor (loginController).
 //Assinado = o navegador nao consegue trocar o id por outro sem a chave
@@ -16,7 +16,7 @@ const OPCOES_COOKIE = {
 //Sem login: a pagina manda para o login e o fetch recebe 401 com { ok, erro }
 async function exigirFornecedor(req, res, next) {
   let id = req.signedCookies ? req.signedCookies[COOKIE_FORNECEDOR] : null;
-  let fornecedor = id ? await new Fornecedor().buscarPorId(id) : null;
+  let fornecedor = id ? await new Juridica().buscarPorId(id) : null;
 
   if (fornecedor == null) {
     res.clearCookie(COOKIE_FORNECEDOR);

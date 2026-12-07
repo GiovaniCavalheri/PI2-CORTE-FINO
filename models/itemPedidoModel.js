@@ -9,16 +9,19 @@ async function rodar(executar, sql, valores) {
   return await new Database().ExecutaComando(sql, valores);
 }
 
-//item do pedido: qual produto, quantos e a observacao (opcional) do cliente
+//item do pedido (tabela ITENS_PEDIDOS): classe associativa entre Pedido e
+//Lote. Cada linha diz de qual lote saiu a quantidade vendida; o produto vem
+//do lote (LOTE.ID_PRODUTO). Se um produto do carrinho saiu de dois lotes,
+//o pedido tem duas linhas. A observacao (opcional) e do cliente.
 class ItemPedido {
   #idPedido;
-  #idProduto;
+  #idLote;
   #qntPedido;
   #observacaoPedido;
 
-  constructor(idPedido, idProduto, qntPedido, observacaoPedido) {
+  constructor(idPedido, idLote, qntPedido, observacaoPedido) {
     this.#idPedido = idPedido;
-    this.#idProduto = idProduto;
+    this.#idLote = idLote;
     this.#qntPedido = qntPedido;
     this.#observacaoPedido = observacaoPedido;
   }
@@ -30,11 +33,11 @@ class ItemPedido {
     this.#idPedido = valor;
   }
 
-  get idProduto() {
-    return this.#idProduto;
+  get idLote() {
+    return this.#idLote;
   }
-  set idProduto(valor) {
-    this.#idProduto = valor;
+  set idLote(valor) {
+    this.#idLote = valor;
   }
 
   get qntPedido() {
@@ -51,15 +54,15 @@ class ItemPedido {
     this.#observacaoPedido = valor;
   }
 
-  //regras do item: pedido e produto validos, quantidade inteira maior que
+  //regras do item: pedido e lote validos, quantidade inteira maior que
   //zero, observacao opcional (vazia = null) com ate 255 caracteres.
   //Devolve o texto do erro ou null
   validar() {
     if (!idValido(this.#idPedido)) {
       return "Pedido inválido.";
     }
-    if (!idValido(this.#idProduto)) {
-      return "Produto inválido.";
+    if (!idValido(this.#idLote)) {
+      return "Lote inválido.";
     }
     let quantidade = Number(this.#qntPedido);
     if (!Number.isInteger(quantidade) || quantidade <= 0) {
@@ -74,7 +77,7 @@ class ItemPedido {
     }
 
     this.#idPedido = Number(this.#idPedido);
-    this.#idProduto = Number(this.#idProduto);
+    this.#idLote = Number(this.#idLote);
     this.#qntPedido = quantidade;
     this.#observacaoPedido = observacao;
     return null;
@@ -89,8 +92,8 @@ class ItemPedido {
     }
 
     let sql =
-      "insert into ITENS_PEDIDOS (ID_PRODUTO, ID_PEDIDO, QNT_PEDIDO, OBSERVACAO_PEDIDO) values (?,?,?,?)";
-    let valores = [this.#idProduto, this.#idPedido, this.#qntPedido, this.#observacaoPedido];
+      "insert into ITENS_PEDIDOS (ID_PEDIDO, ID_LOTE, QNT_PEDIDO, OBSERVACAO_PEDIDO) values (?,?,?,?)";
+    let valores = [this.#idPedido, this.#idLote, this.#qntPedido, this.#observacaoPedido];
 
     let result = await rodar(executar, sql, valores);
     return { ok: result.affectedRows > 0 };
@@ -119,17 +122,17 @@ class ItemPedido {
     }
 
     let sql =
-      "update ITENS_PEDIDOS set QNT_PEDIDO = ?, OBSERVACAO_PEDIDO = ? where ID_PEDIDO = ? and ID_PRODUTO = ?";
-    let valores = [this.#qntPedido, this.#observacaoPedido, this.#idPedido, this.#idProduto];
+      "update ITENS_PEDIDOS set QNT_PEDIDO = ?, OBSERVACAO_PEDIDO = ? where ID_PEDIDO = ? and ID_LOTE = ?";
+    let valores = [this.#qntPedido, this.#observacaoPedido, this.#idPedido, this.#idLote];
 
     let banco = new Database();
     let result = await banco.ExecutaComandoNonQuery(sql, valores);
     return { ok: result };
   }
 
-  async excluir(idPedido, idProduto) {
-    let sql = "delete from ITENS_PEDIDOS where ID_PEDIDO = ? and ID_PRODUTO = ?";
-    let valores = [idPedido, idProduto];
+  async excluir(idPedido, idLote) {
+    let sql = "delete from ITENS_PEDIDOS where ID_PEDIDO = ? and ID_LOTE = ?";
+    let valores = [idPedido, idLote];
 
     let banco = new Database();
     let result = await banco.ExecutaComandoNonQuery(sql, valores);
@@ -140,7 +143,7 @@ class ItemPedido {
   static #deLinha(linha) {
     return new ItemPedido(
       linha["ID_PEDIDO"],
-      linha["ID_PRODUTO"],
+      linha["ID_LOTE"],
       linha["QNT_PEDIDO"],
       linha["OBSERVACAO_PEDIDO"],
     );

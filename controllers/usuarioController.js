@@ -1,9 +1,9 @@
-const Cliente = require("../models/clientesModel");
+const Fisica = require("../models/clientesModel");
 
 //o controller so le a requisicao e devolve a resposta:
-//as regras de validacao ficam no model (Cliente.validar)
+//as regras de validacao ficam no model (Fisica.validar)
 function clienteDoFormulario(id, body, senha) {
-  return new Cliente(
+  return new Fisica(
     id,
     body.nomeCliente,
     body.dataNascimento,
@@ -31,7 +31,7 @@ class UsuarioController {
   }
 
   async listar(req, res) {
-    let usuarios = await new Cliente().listar();
+    let usuarios = await new Fisica().listar();
 
     //monta a lista sem a senha
     let lista = [];

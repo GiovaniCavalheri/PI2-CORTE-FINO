@@ -95,7 +95,7 @@
               class="card-produto card-oferta h-100"
               data-id="<%= oferta.ID_PRODUTO %>"
               data-preco="<%= oferta.PRECO_PROMOCIONAL %>"
-              data-estoque="<%= oferta.QNT_ESTOQUE %>"
+              data-estoque="<%= oferta.QNT_DISPONIVEL %>"
             >
               <div class="badge-card"><%= selo %></div>
 
@@ -118,7 +118,7 @@
                 <span class="preco-novo"> R$ <%= moeda(oferta.PRECO_PROMOCIONAL) %> </span>
               </div>
 
-              <% if (oferta.QNT_ESTOQUE > 0) { %>
+              <% if (oferta.QNT_DISPONIVEL > 0) { %>
               <button class="btn-adicionar mt-3">Adicionar ao Pedido</button>
               <% } else { %>
               <button class="btn-adicionar mt-3" disabled>Esgotado</button>

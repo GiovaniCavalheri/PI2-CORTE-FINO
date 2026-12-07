@@ -105,7 +105,7 @@
           data-tipo="<%= tipo %>"
           data-id="<%= produtos[i].ID_PRODUTO %>"
           data-preco="<%= produtos[i].PRECO_ATUAL %>"
-          data-estoque="<%= produtos[i].QNT_ESTOQUE %>"
+          data-estoque="<%= produtos[i].QNT_DISPONIVEL %>"
         >
           <div class="area-img-produto">
             <img
@@ -129,7 +129,7 @@
               <span class="unidade-preco">/kg</span>
             </div>
 
-            <% if (produtos[i].QNT_ESTOQUE > 0) { %>
+            <% if (produtos[i].QNT_DISPONIVEL > 0) { %>
             <button class="btn-adicionar">Adicionar ao Pedido</button>
             <% } else { %>
             <button class="btn-adicionar" disabled>Esgotado</button>

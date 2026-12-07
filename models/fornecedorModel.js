@@ -1,8 +1,10 @@
 const Database = require("../database/database");
+const Pessoa = require("./pessoaModel");
 const {
   textoPreenchido,
   textoOuNulo,
   somenteDigitos,
+  sqlTelefoneDigitos,
   cpfValido,
   telefoneValido,
   idValido,
@@ -11,23 +13,16 @@ const {
 //valores aceitos pela coluna FORMA_PAGAMENTO (enum do banco)
 const FORMAS_PAGAMENTO = ["debcred", "ted", "pix", "cheque"];
 
-class Fornecedor {
-  #id;
-  #cnpjFornecedor;
-  #nomeFornecedor;
+//Juridica (tabela FORNECEDOR): a empresa que vende para a loja
+//(realiza as Compras). Herda de Pessoa nome (razao social), e-mail,
+//telefone, endereco e senha; aqui ficam CNPJ e os dados da empresa.
+class Juridica extends Pessoa {
+  #cnpj;
   #nomeFantasia;
   #nomeResponsavel;
   #cpfResponsavel;
-  #emailFornecedor;
-  #telefone;
   #celular;
-  #cep;
-  #cidade;
-  #estado;
-  #bairro;
-  #numero;
   #formaPagamento;
-  #senhaFornecedor;
 
   constructor(
     id,
@@ -47,43 +42,20 @@ class Fornecedor {
     formaPagamento,
     senhaFornecedor,
   ) {
-    this.#id = id;
-    this.#cnpjFornecedor = cnpjFornecedor;
-    this.#nomeFornecedor = nomeFornecedor;
+    super(id, nomeFornecedor, emailFornecedor, telefone, cep, cidade, estado, bairro, numero, senhaFornecedor);
+    this.#cnpj = cnpjFornecedor;
     this.#nomeFantasia = nomeFantasia;
     this.#nomeResponsavel = nomeResponsavel;
     this.#cpfResponsavel = cpfResponsavel;
-    this.#emailFornecedor = emailFornecedor;
-    this.#telefone = telefone;
     this.#celular = celular;
-    this.#cep = cep;
-    this.#cidade = cidade;
-    this.#estado = estado;
-    this.#bairro = bairro;
-    this.#numero = numero;
     this.#formaPagamento = formaPagamento;
-    this.#senhaFornecedor = senhaFornecedor;
   }
 
-  get id() {
-    return this.#id;
+  get cnpj() {
+    return this.#cnpj;
   }
-  set id(valor) {
-    this.#id = valor;
-  }
-
-  get cnpjFornecedor() {
-    return this.#cnpjFornecedor;
-  }
-  set cnpjFornecedor(valor) {
-    this.#cnpjFornecedor = valor;
-  }
-
-  get nomeFornecedor() {
-    return this.#nomeFornecedor;
-  }
-  set nomeFornecedor(valor) {
-    this.#nomeFornecedor = valor;
+  set cnpj(valor) {
+    this.#cnpj = valor;
   }
 
   get nomeFantasia() {
@@ -107,60 +79,11 @@ class Fornecedor {
     this.#cpfResponsavel = valor;
   }
 
-  get emailFornecedor() {
-    return this.#emailFornecedor;
-  }
-  set emailFornecedor(valor) {
-    this.#emailFornecedor = valor;
-  }
-
-  get telefone() {
-    return this.#telefone;
-  }
-  set telefone(valor) {
-    this.#telefone = valor;
-  }
-
   get celular() {
     return this.#celular;
   }
   set celular(valor) {
     this.#celular = valor;
-  }
-
-  get cep() {
-    return this.#cep;
-  }
-  set cep(valor) {
-    this.#cep = valor;
-  }
-
-  get cidade() {
-    return this.#cidade;
-  }
-  set cidade(valor) {
-    this.#cidade = valor;
-  }
-
-  get estado() {
-    return this.#estado;
-  }
-  set estado(valor) {
-    this.#estado = valor;
-  }
-
-  get bairro() {
-    return this.#bairro;
-  }
-  set bairro(valor) {
-    this.#bairro = valor;
-  }
-
-  get numero() {
-    return this.#numero;
-  }
-  set numero(valor) {
-    this.#numero = valor;
   }
 
   get formaPagamento() {
@@ -170,11 +93,30 @@ class Fornecedor {
     this.#formaPagamento = valor;
   }
 
+  //nomes antigos (iguais as colunas de FORNECEDOR), usados pelos controllers
+  get cnpjFornecedor() {
+    return this.#cnpj;
+  }
+  set cnpjFornecedor(valor) {
+    this.#cnpj = valor;
+  }
+  get nomeFornecedor() {
+    return this.nome;
+  }
+  set nomeFornecedor(valor) {
+    this.nome = valor;
+  }
+  get emailFornecedor() {
+    return this.email;
+  }
+  set emailFornecedor(valor) {
+    this.email = valor;
+  }
   get senhaFornecedor() {
-    return this.#senhaFornecedor;
+    return this.senha;
   }
   set senhaFornecedor(valor) {
-    this.#senhaFornecedor = valor;
+    this.senha = valor;
   }
 
   //regras do fornecedor. Obrigatorios: CNPJ (14 digitos), razao social,
@@ -184,9 +126,9 @@ class Fornecedor {
   //Devolve o texto do erro ou null
   validar() {
     if (
-      !textoPreenchido(this.#cnpjFornecedor) ||
-      !textoPreenchido(this.#nomeFornecedor) ||
-      !textoPreenchido(this.#emailFornecedor) ||
+      !textoPreenchido(this.#cnpj) ||
+      !textoPreenchido(this.nome) ||
+      !textoPreenchido(this.email) ||
       !textoPreenchido(this.#celular)
     ) {
       return "Preencha CNPJ, razão social, e-mail e celular.";
@@ -196,7 +138,7 @@ class Fornecedor {
     }
 
     //CNPJ, CPF e CEP ficam no banco somente com os digitos
-    let cnpj = somenteDigitos(this.#cnpjFornecedor);
+    let cnpj = somenteDigitos(this.#cnpj);
     if (cnpj.length != 14) {
       return "O CNPJ precisa ter 14 dígitos.";
     }
@@ -214,40 +156,47 @@ class Fornecedor {
     if (!telefoneValido(this.#celular, true)) {
       return "Celular inválido. Informe o DDD e os 9 dígitos, ex: (18)99999-9999.";
     }
-    let telefone = textoOuNulo(this.#telefone);
+    let telefone = textoOuNulo(this.telefone);
     if (telefone != null && !telefoneValido(telefone, false)) {
       return "Telefone comercial inválido. Informe o DDD e o número, ex: (18)3333-3333.";
     }
-    let cep = textoOuNulo(this.#cep);
-    if (cep != null) {
-      cep = somenteDigitos(cep);
-      if (cep.length != 8) {
-        return "O CEP precisa ter 8 dígitos.";
-      }
-    }
-    let uf = textoOuNulo(this.#estado);
-    if (uf != null) {
-      uf = uf.toUpperCase();
-      if (uf.length != 2) {
-        return "A UF precisa ter 2 letras.";
-      }
+    //CEP e UF: regra comum a toda Pessoa
+    let erroEndereco = this.validarEndereco();
+    if (erroEndereco != null) {
+      return erroEndereco;
     }
 
-    this.#cnpjFornecedor = cnpj;
-    this.#nomeFornecedor = this.#nomeFornecedor.trim();
+    this.#cnpj = cnpj;
+    this.nome = this.nome.trim();
     this.#nomeFantasia = textoOuNulo(this.#nomeFantasia);
     this.#nomeResponsavel = textoOuNulo(this.#nomeResponsavel);
     this.#cpfResponsavel = cpf;
-    this.#emailFornecedor = this.#emailFornecedor.trim();
-    this.#telefone = telefone;
+    this.email = this.email.trim();
+    this.telefone = telefone;
     this.#celular = this.#celular.trim();
-    this.#cep = cep;
-    this.#cidade = textoOuNulo(this.#cidade);
-    this.#estado = uf;
-    this.#bairro = textoOuNulo(this.#bairro);
-    this.#numero = textoOuNulo(this.#numero);
-    if (typeof this.#senhaFornecedor != "string") {
-      this.#senhaFornecedor = null;
+    if (typeof this.senha != "string") {
+      this.senha = null;
+    }
+    return null;
+  }
+
+  //CNPJ (unico no banco) e celular nao podem repetir entre fornecedores:
+  //confere antes de gravar para devolver uma mensagem em vez de erro 500.
+  //Na alteracao ignora o proprio fornecedor. Chamado depois do validar(),
+  //quando o CNPJ ja esta so com os digitos. Devolve a mensagem ou null
+  async #jaCadastrado() {
+    let sql =
+      "select sum(CNPJ_FORNECEDOR = ?) as cnpj, sum(" + sqlTelefoneDigitos("CELULAR") + " = ?) as celular from FORNECEDOR where ID_FORNECEDOR <> ?";
+    let valores = [this.#cnpj, somenteDigitos(this.#celular), idValido(this.id) ? this.id : 0];
+
+    let banco = new Database();
+    let linhas = await banco.ExecutaComando(sql, valores);
+
+    if (linhas[0]["cnpj"] > 0) {
+      return "Este CNPJ já está cadastrado.";
+    }
+    if (linhas[0]["celular"] > 0) {
+      return "Este celular já está cadastrado.";
     }
     return null;
   }
@@ -258,25 +207,29 @@ class Fornecedor {
     if (erro != null) {
       return { ok: false, erro: erro };
     }
+    erro = await this.#jaCadastrado();
+    if (erro != null) {
+      return { ok: false, erro: erro };
+    }
 
     let sql =
       "insert into FORNECEDOR (CNPJ_FORNECEDOR, NOME_FORNECEDOR, NOME_FANTASIA, NOME_RESPONSAVEL, CPF_RESPONSAVEL, EMAIL_FORNECEDOR, TELEFONE, CELULAR, CEP, CIDADE, ESTADO, BAIRRO, NUMERO, FORMA_PAGAMENTO, SENHA_FORNECEDOR) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
     let valores = [
-      this.#cnpjFornecedor,
-      this.#nomeFornecedor,
+      this.#cnpj,
+      this.nome,
       this.#nomeFantasia,
       this.#nomeResponsavel,
       this.#cpfResponsavel,
-      this.#emailFornecedor,
-      this.#telefone,
+      this.email,
+      this.telefone,
       this.#celular,
-      this.#cep,
-      this.#cidade,
-      this.#estado,
-      this.#bairro,
-      this.#numero,
+      this.cep,
+      this.cidade,
+      this.estado,
+      this.bairro,
+      this.numero,
       this.#formaPagamento,
-      this.#senhaFornecedor,
+      this.senha,
     ];
 
     let banco = new Database();
@@ -341,7 +294,7 @@ class Fornecedor {
 
     let lista = [];
     for (let i = 0; i < linhas.length; i++) {
-      lista.push(Fornecedor.#deLinha(linhas[i]));
+      lista.push(Juridica.#deLinha(linhas[i]));
     }
     return lista;
   }
@@ -360,7 +313,7 @@ class Fornecedor {
     if (linhas.length == 0) {
       return null;
     }
-    return Fornecedor.#deLinha(linhas[0]);
+    return Juridica.#deLinha(linhas[0]);
   }
 
   //usado no login: o e-mail nao e unico em FORNECEDOR, por isso devolve uma lista
@@ -370,15 +323,11 @@ class Fornecedor {
     let banco = new Database();
     let linhas = await banco.ExecutaComando(sql, [email]);
 
-    return linhas.map((linha) => Fornecedor.#deLinha(linha));
-  }
-
-  verificarSenha(senhaDigitada) {
-    return this.#senhaFornecedor === senhaDigitada;
+    return linhas.map((linha) => Juridica.#deLinha(linha));
   }
 
   static #deLinha(linha) {
-    return new Fornecedor(
+    return new Juridica(
       linha["ID_FORNECEDOR"],
       linha["CNPJ_FORNECEDOR"],
       linha["NOME_FORNECEDOR"],
@@ -400,10 +349,14 @@ class Fornecedor {
 
   //na alteracao a senha nao muda. Devolve { ok } ou { ok: false, erro }
   async alterar() {
-    if (!idValido(this.#id)) {
+    if (!idValido(this.id)) {
       return { ok: false, erro: "Fornecedor inválido." };
     }
     let erro = this.validar();
+    if (erro != null) {
+      return { ok: false, erro: erro };
+    }
+    erro = await this.#jaCadastrado();
     if (erro != null) {
       return { ok: false, erro: erro };
     }
@@ -411,21 +364,21 @@ class Fornecedor {
     let sql =
       "update FORNECEDOR set CNPJ_FORNECEDOR = ?, NOME_FORNECEDOR = ?, NOME_FANTASIA = ?, NOME_RESPONSAVEL = ?, CPF_RESPONSAVEL = ?, EMAIL_FORNECEDOR = ?, TELEFONE = ?, CELULAR = ?, CEP = ?, CIDADE = ?, ESTADO = ?, BAIRRO = ?, NUMERO = ?, FORMA_PAGAMENTO = ? where ID_FORNECEDOR = ?";
     let valores = [
-      this.#cnpjFornecedor,
-      this.#nomeFornecedor,
+      this.#cnpj,
+      this.nome,
       this.#nomeFantasia,
       this.#nomeResponsavel,
       this.#cpfResponsavel,
-      this.#emailFornecedor,
-      this.#telefone,
+      this.email,
+      this.telefone,
       this.#celular,
-      this.#cep,
-      this.#cidade,
-      this.#estado,
-      this.#bairro,
-      this.#numero,
+      this.cep,
+      this.cidade,
+      this.estado,
+      this.bairro,
+      this.numero,
       this.#formaPagamento,
-      this.#id,
+      this.id,
     ];
 
     let banco = new Database();
@@ -435,4 +388,4 @@ class Fornecedor {
   }
 }
 
-module.exports = Fornecedor;
+module.exports = Juridica;

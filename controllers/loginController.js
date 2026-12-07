@@ -1,6 +1,6 @@
 const Administrador = require("../models/administradorModel");
-const Cliente = require("../models/clientesModel");
-const Fornecedor = require("../models/fornecedorModel");
+const Fisica = require("../models/clientesModel");
+const Juridica = require("../models/fornecedorModel");
 const {
   COOKIE_FORNECEDOR,
   OPCOES_COOKIE,
@@ -32,13 +32,13 @@ class LoginController {
     //um login novo sempre apaga o acesso de fornecedor anterior
     res.clearCookie(COOKIE_FORNECEDOR);
 
-    let cliente = await new Cliente().autenticar(email, senha);
+    let cliente = await new Fisica().autenticar(email, senha);
     if (cliente != null) {
       res.send({ ok: true, id: cliente.id, nome: cliente.nomeCliente, tipo: "socio" });
       return;
     }
 
-    let fornecedor = await new Fornecedor().autenticar(email, senha);
+    let fornecedor = await new Juridica().autenticar(email, senha);
     if (fornecedor != null) {
       res.cookie(COOKIE_FORNECEDOR, String(fornecedor.id), OPCOES_COOKIE);
       res.send({

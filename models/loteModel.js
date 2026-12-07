@@ -5,6 +5,13 @@ const { diasValidos, idValido, dataValida, hoje } = require("./validacao");
 const DIAS_PADRAO_VENCIMENTO = 7;
 
 class Lote {
+  //quantidade que pode ser vendida do produto: soma do saldo dos lotes que
+  //ainda estao na validade (lote vencido vai para o descarte, nao e vendido).
+  //Para usar dentro de um select que tenha PRODUTOS com o apelido "p"
+  static SQL_QNT_DISPONIVEL =
+    "(select coalesce(sum(ld.QNT_LOTE), 0) from LOTE ld " +
+    "where ld.ID_PRODUTO = p.ID_PRODUTO and ld.QNT_LOTE > 0 and ld.DATA_VALIDADE >= curdate())";
+
   #id;
   #idProduto;
   #dataValidade;
@@ -209,10 +216,10 @@ class Lote {
       "select l.ID_LOTE, l.CODIGO_LOTE, l.DATA_FABRICACAO, l.DATA_VALIDADE, l.QNT_LOTE, " +
       "p.ID_PRODUTO, p.NOME_PRODUTO, p.PRECO_VENDA, c.NOME_CATEGORIA, m.NOME_MARCA, " +
       "datediff(l.DATA_VALIDADE, curdate()) as DIAS_RESTANTES, " +
-      //1 se o produto ja esta numa promocao ativa que ainda nao terminou
-      "exists (select 1 from PROMOCAO_PRODUTO pp " +
-      "inner join PROMOCAO pr on pr.ID_PROMOCAO = pp.ID_PROMOCAO " +
-      "where pp.ID_PRODUTO = p.ID_PRODUTO and pr.ATIVA = 1 and pr.DATA_FIM >= curdate()) as EM_PROMOCAO " +
+      //1 se o lote ja esta numa promocao ativa que ainda nao terminou
+      "exists (select 1 from PROMOCAO_LOTE pl " +
+      "inner join PROMOCAO pr on pr.ID_PROMOCAO = pl.ID_PROMOCAO " +
+      "where pl.ID_LOTE = l.ID_LOTE and pr.ATIVA = 1 and pr.DATA_FIM >= curdate()) as EM_PROMOCAO " +
       "from LOTE l " +
       "inner join PRODUTOS p on p.ID_PRODUTO = l.ID_PRODUTO " +
       "inner join CATEGORIAS_PRODUTO c on c.ID_CATEGORIA = p.ID_CATEGORIA " +
